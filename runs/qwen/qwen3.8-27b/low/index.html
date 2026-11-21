@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ramen</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { background: #08090d; overflow: hidden; }
+
+  .scene { position: fixed; inset: 0; }
+
+  /* ---- atmosphere layers ---- */
+  .bg {
+    position: absolute; inset: 0;
+    background:
+      radial-gradient(120% 85% at 50% 28%, #151b28 0%, rgba(21,27,40,0) 62%),
+      radial-gradient(95% 70% at 50% 64%, rgba(255,112,38,0.13) 0%, rgba(255,112,38,0) 60%),
+      #08090d;
+  }
+  .glow {
+    position: absolute; inset: 0;
+    background: radial-gradient(46% 38% at 50% 58%, rgba(255,128,48,0.16) 0%, rgba(255,128,48,0) 70%);
+    transform-origin: 50% 58%;
+    animation: breathe 6.5s ease-in-out infinite alternate;
+  }
+  .glow2 {
+    position: absolute; inset: 0;
+    background: radial-gradient(440px 440px at var(--gx, 50%) var(--gy, 42%), rgba(255,150,66,0.075), rgba(255,150,66,0) 70%);
+  }
+  @keyframes breathe {
+    from { opacity: 0.7;  transform: scale(1); }
+    to   { opacity: 1;    transform: scale(1.07); }
+  }
+
+  #stage { position: absolute; inset: 0; will-change: transform; }
+  #stage svg { width: 100%; height: 100%; display: block; }
+
+  #fx { position: absolute; inset: 0; pointer-events: none; }
+
+  .vig {
+    position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(125% 95% at 50% 44%, rgba(0,0,0,0) 52%, rgba(0,0,0,0.55) 100%);
+  }
+
+  /* ---- subtle living details inside the SVG ---- */
+  .broth-sheen {
+    animation: sheen 9s ease-in-out infinite alternate;
+  }
+  @keyframes sheen {
+    from { transform: translateX(-16px); opacity: 0.12; }
+    to   { transform: translateX(18px);  opacity: 0.22; }
+  }
+  .nori {
+    transform-box: fill-box; transform-origin: 50% 100%;
+    animation: sway 7s ease-in-out infinite alternate;
+  }
+  @keyframes sway {
+    from { transform: rotate(-0.8deg); }
+    to   { transform: rotate(0.8deg); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .glow, .broth-sheen, .nori { animation: none; }
+    * { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="scene" role="img" aria-label="A steaming bowl of vegan ramen in a dark, warm room">
+  <div class="bg"></div>
+  <div class="glow2" id="glow2"></div>
+  <div class="glow"></div>
+
+  <div id="stage">
+    <svg id="scene-svg" viewBox="0 0 1200 900" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+      <defs>
+        <linearGradient id="bowlBody" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0"   stop-color="#3b4258"/>
+          <stop offset="0.45" stop-color="#232939"/>
+          <stop offset="1"   stop-color="#101319"/>
+        </linearGradient>
+        <radialGradient id="rimG" cx="0.5" cy="0.32" r="0.85">
+          <stop offset="0" stop-color="#414a66"/>
+          <stop offset="1" stop-color="#272d40"/>
+        </radialGradient>
+        <linearGradient id="innerWall" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#232734"/>
+          <stop offset="1" stop-color="#14161d"/>
+        </linearGradient>
+        <radialGradient id="brothG" cx="0.44" cy="0.38" r="0.8">
+          <stop offset="0"    stop-color="#e09a35"/>
+          <stop offset="0.35" stop-color="#c4741f"/>
+          <stop offset="0.7"  stop-color="#96500f"/>
+          <stop offset="1"    stop-color="#6e3409"/>
+        </radialGradient>
+        <radialGradient id="oilG" cx="0.4" cy="0.35" r="0.75">
+          <stop offset="0" stop-color="#ffd9a0" stop-opacity="0.9"/>
+          <stop offset="1" stop-color="#ffd9a0" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="chiliG" cx="0.5" cy="0.5" r="0.5">
+          <stop offset="0" stop-color="#ff6a2a" stop-opacity="0.55"/>
+          <stop offset="1" stop-color="#ff6a2a" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="sheenG" cx="0.5" cy="0.5" r="0.5">
+          <stop offset="0" stop-color="#ffe9c4" stop-opacity="0.75"/>
+          <stop offset="1" stop-color="#ffe9c4" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="softShade" cx="0.5" cy="0.5" r="0.5">
+          <stop offset="0" stop-color="#1c0a00" stop-opacity="0.5"/>
+          <stop offset="1" stop-color="#1c0a00" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="shadowG" cx="0.5" cy="0.5" r="0.5">
+          <stop offset="0"   stop-color="#000000" stop-opacity="0.62"/>
+          <stop offset="0.7" stop-color="#000000" stop-opacity="0.28"/>
+          <stop offset="1"   stop-color="#000000" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="poolG" cx="0.5" cy="0.5" r="0.5">
+          <stop offset="0" stop-color="#ff7a2e" stop-opacity="0.14"/>
+          <stop offset="1" stop-color="#ff7a2e" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="bounceG" cx="0.5" cy="0.5" r="0.5">
+          <stop offset="0" stop-color="#ff8232" stop-opacity="0.13"/>
+          <stop offset="1" stop-color="#ff8232" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="coolG" cx="0.5" cy="0.5" r="0.5">
+          <stop offset="0" stop-color="#7c96dc" stop-opacity="0.07"/>
+          <stop offset="1" stop-color="#7c96dc" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="steamGlow" cx="0.5" cy="0.5" r="0.5">
+          <stop offset="0" stop-color="#ff8a3a" stop-opacity="0.12"/>
+          <stop offset="1" stop-color="#ff8a3a" stop-opacity="0"/>
+        </radialGradient>
+        <linearGradient id="rimLight" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0"   stop-color="#ffc887" stop-opacity="0"/>
+          <stop offset="0.5" stop-color="#ffc887" stop-opacity="0.85"/>
+          <stop offset="1"   stop-color="#ffc887" stop-opacity="0"/>
+        </linearGradient>
+        <linearGradient id="chopG" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0"   stop-color="#5d3a20"/>
+          <stop offset="0.55" stop-color="#a06a3c"/>
+          <stop offset="1"   stop-color="#6d4426"/>
+        </linearGradient>
+        <linearGradient id="noriG" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#22382b"/>
+          <stop offset="1" stop-color="#0d1511"/>
+        </linearGradient>
+        <radialGradient id="shiG" cx="0.4" cy="0.3" r="0.9">
+          <stop offset="0" stop-color="#7a5230"/>
+          <stop offset="1" stop-color="#472914"/>
+        </radialGradient>
+        <clipPath id="bodyClip">
+          <path d="M 270 430 C 275 585 380 690 600 690 C 820 690 925 585 930 430 A 330 110 0 0 1 270 430 Z"/>
+        </clipPath>
+      </defs>
+
+      <!-- ambient steam halo behind the bowl -->
+      <ellipse cx="600" cy="330" rx="330" ry="220" fill="url(#steamGlow)"/>
+
+      <!-- table shadow + warm pool -->
+      <ellipse cx="600" cy="716" rx="530" ry="74" fill="url(#poolG)"/>
+      <ellipse cx="600" cy="712" rx="380" ry="46" fill="url(#shadowG)"/>
+
+      <!-- bowl foot -->
+      <ellipse cx="600" cy="694" rx="132" ry="22" fill="#0c0e13"/>
+
+      <!-- bowl body -->
+      <path d="M 270 430 C 275 585 380 690 600 690 C 820 690 925 585 930 430 A 330 110 0 0 1 270 430 Z" fill="url(#bowlBody)"/>
+      <g clip-path="url(#bodyClip)">
+        <ellipse cx="730" cy="590" rx="220" ry="130" fill="url(#bounceG)"/>
+        <ellipse cx="360" cy="560" rx="180" ry="120" fill="url(#coolG)"/>
+      </g>
+
+      <!-- cream glaze band under the rim -->
+      <path d="M 274 446 A 328 108 0 0 0 926 446" fill="none" stroke="#d9c9a4" stroke-width="13" opacity="0.8"/>
+      <path d="M 276 460 A 327 107 0 0 0 924 460" fill="none" stroke="#0e1016" stroke-width="3" opacity="0.5"/>
+
+      <!-- rim ring + warm rim light -->
+      <ellipse cx="600" cy="430" rx="332" ry="112" fill="url(#rimG)"/>
+      <path d="M 268 430 A 332 112 0 0 1 932 430" fill="none" stroke="url(#rimLight)" stroke-width="5" stroke-linecap="round" opacity="0.75"/>
+      <path d="M 268 430 A 332 112 0 0 0 932 430" fill="none" stroke="#6a7aa0" stroke-width="2" opacity="0.22"/>
+
+      <!-- inner wall -->
+      <ellipse cx="600" cy="430" rx="306" ry="98" fill="url(#innerWall)"/>
+
+      <!-- standing nori (far side) -->
+      <g class="nori">
+        <path d="M 754 400 L 754 286 Q 791 274 828 286 L 828 400 Z" fill="url(#noriG)"/>
+        <path d="M 758 394 L 758 292" stroke="#3a5a46" stroke-width="2" opacity="0.35" fill="none"/>
+        <path d="M 800 282 L 800 396" stroke="#0a120d" stroke-width="3" opacity="0.5" fill="none"/>
+      </g>
+
+      <!-- broth -->
+      <ellipse cx="600" cy="442" rx="284" ry="80" fill="url(#brothG)"/>
+      <ellipse cx="600" cy="442" rx="284" ry="80" fill="none" stroke="#3c1a05" stroke-width="5" opacity="0.35"/>
+      <ellipse cx="600" cy="442" rx="272" ry="72" fill="none" stroke="#ffaa50" stroke-width="6" opacity="0.12"/>
+
+      <!-- chili-oil pools -->
+      <ellipse cx="715" cy="492" rx="72" ry="16" fill="url(#chiliG)" opacity="0.55"/>
+      <ellipse cx="505" cy="498" rx="56" ry="13" fill="url(#chiliG)" opacity="0.4"/>
+
+      <!-- drifting light sheen -->
+      <ellipse class="broth-sheen" cx="492" cy="420" rx="150" ry="26" fill="url(#sheenG)" opacity="0.16"/>
+
+      <!-- oil droplets -->
+      <g opacity="0.6">
+        <circle cx="560" cy="410" r="7"  fill="url(#oilG)"/>
+        <circle cx="640" cy="470" r="9"  fill="url(#oilG)"/>
+        <circle cx="600" cy="455" r="5"  fill="url(#oilG)"/>
+        <circle cx="520" cy="462" r="6"  fill="url(#oilG)"/>
+        <circle cx="690" cy="438" r="7"  fill="url(#oilG)"/>
+        <circle cx="740" cy="468" r="5"  fill="url(#oilG)"/>
+        <circle cx="450" cy="445" r="6"  fill="url(#oilG)"/>
+        <circle cx="660" cy="505" r="6"  fill="url(#oilG)"/>
+      </g>
+
+      <!-- flat nori piece -->
+      <g transform="translate(688 446) rotate(-7)">
+        <rect x="-46" y="-28" width="92" height="56" rx="5" fill="#16241c"/>
+        <rect x="-46" y="-28" width="92" height="56" rx="5" fill="none" stroke="#2a4232" stroke-width="1.5" opacity="0.6"/>
+        <rect x="-42" y="-24" width="84" height="7" rx="3.5" fill="#24382c" opacity="0.7"/>
+      </g>
+
+      <!-- noodle shadow -->
+      <ellipse cx="600" cy="496" rx="172" ry="27" fill="url(#softShade)" opacity="0.8"/>
+
+      <!-- noodles -->
+      <g fill="none" stroke-linecap="round">
+        <path d="M 470 470 C 520 442 560 480 610 456 S 700 446 732 468" stroke="#eec878" stroke-width="7"/>
+        <path d="M 480 486 C 540 456 590 496 640 470 S 720 460 748 480" stroke="#e5b962" stroke-width="7"/>
+        <path d="M 494 460 C 530 434 584 470 630 448 S 708 440 726 458" stroke="#f2d189" stroke-width="6.5"/>
+        <path d="M 505 496 C 560 470 612 500 660 482 S 728 476 742 492" stroke="#dcae55" stroke-width="7"/>
+        <path d="M 476 478 C 516 450 576 488 626 462 S 706 452 736 472" stroke="#e8bd6a" stroke-width="6.5"/>
+        <path d="M 500 452 C 546 428 600 462 650 442 S 714 434 728 450" stroke="#ffdf9a" stroke-width="5" opacity="0.9"/>
+        <path d="M 520 506 C 570 486 620 508 668 492 S 724 488 738 500" stroke="#c99a45" stroke-width="6"/>
+        <path d="M 556 438 C 584 424 618 430 640 416 C 658 404 688 410 700 426" stroke="#f0cb7c" stroke-width="5.5"/>
+        <path d="M 544 468 C 590 450 640 478 690 458" stroke="#e2b45e" stroke-width="6"/>
+        <path d="M 588 516 C 628 498 670 512 706 498" stroke="#d3a24b" stroke-width="5.5"/>
+        <path d="M 528 444 C 574 426 624 452 668 434" stroke="#f4d48c" stroke-width="5.5"/>
+        <path d="M 606 522 C 642 506 682 516 714 502" stroke="#c79743" stroke-width="5"/>
+        <path d="M 552 452 a 13 9 0 1 1 22 3" stroke="#f2cf85" stroke-width="5"/>
+        <path d="M 640 470 a 12 8 0 1 1 20 2" stroke="#e9c16e" stroke-width="5"/>
+      </g>
+
+      <!-- king oyster "chashu" slices -->
+      <g transform="translate(455 468) rotate(-8)">
+        <ellipse rx="36" ry="27" fill="#efe0bf"/>
+        <path d="M -18 0 Q -18 -12 0 -12 Q 16 -12 16 0 Q 16 10 2 10 Q -8 10 -8 2" fill="none" stroke="#cfae7c" stroke-width="3"/>
+        <path d="M -34 12 Q 0 30 34 12" fill="none" stroke="#b8945e" stroke-width="3" opacity="0.8"/>
+      </g>
+      <g transform="translate(505 494) rotate(5)">
+        <ellipse rx="35" ry="26" fill="#f2e4c6"/>
+        <path d="M -17 0 Q -17 -11 0 -11 Q 15 -11 15 0 Q 15 9 2 9 Q -7 9 -7 2" fill="none" stroke="#d2b07e" stroke-width="3"/>
+        <path d="M -33 11 Q 0 28 33 11" fill="none" stroke="#bb9760" stroke-width="3" opacity="0.8"/>
+      </g>
+      <g transform="translate(432 502) rotate(-15) scale(0.9)">
+        <ellipse rx="35" ry="26" fill="#eaddba"/>
+        <path d="M -17 0 Q -17 -11 0 -11 Q 15 -11 15 0 Q 15 9 2 9 Q -7 9 -7 2" fill="none" stroke="#c8a572" stroke-width="3"/>
+      </g>
+
+      <!-- shiitake -->
+      <g transform="translate(700 502)">
+        <ellipse cx="10" cy="24" rx="10" ry="5" fill="#d8c49a" opacity="0.5"/>
+        <ellipse rx="44" ry="28" fill="url(#shiG)"/>
+        <ellipse cy="-5" rx="33" ry="18" fill="#8a5f39" opacity="0.85"/>
+        <path d="M -15 -13 L 13 7 M 13 -13 L -15 7" stroke="#3a2112" stroke-width="3" opacity="0.7" stroke-linecap="round"/>
+      </g>
+      <g transform="translate(762 482) rotate(14) scale(0.65)">
+        <ellipse rx="44" ry="28" fill="url(#shiG)"/>
+        <ellipse cy="-5" rx="33" ry="18" fill="#8a5f39" opacity="0.85"/>
+        <path d="M -15 -13 L 13 7 M 13 -13 L -15 7" stroke="#3a2112" stroke-width="3" opacity="0.7" stroke-linecap="round"/>
+      </g>
+
+      <!-- bean sprouts -->
+      <g fill="none" stroke="#f3e6c8" stroke-width="4" stroke-linecap="round" opacity="0.95">
+        <path d="M 762 470 q 14 -16 28 -9 q 12 6 9 16"/>
+        <path d="M 748 494 q 18 -8 26 4"/>
+        <path d="M 770 498 q 10 -14 26 -8"/>
+      </g>
+
+      <!-- corn -->
+      <g>
+        <g fill="#ffd23f">
+          <circle cx="598" cy="428" r="5.5"/><circle cx="618" cy="421" r="5.5"/>
+          <circle cx="639" cy="426" r="5.5"/><circle cx="659" cy="422" r="5.5"/>
+          <circle cx="609" cy="440" r="5.5"/><circle cx="631" cy="438" r="5.5"/>
+          <circle cx="652" cy="436" r="5.5"/><circle cx="671" cy="434" r="5.5"/>
+        </g>
+        <g fill="#fff0a8">
+          <circle cx="596.5" cy="426.2" r="1.4"/><circle cx="616.5" cy="419.2" r="1.4"/>
+          <circle cx="637.5" cy="424.2" r="1.4"/><circle cx="657.5" cy="420.2" r="1.4"/>
+          <circle cx="607.5" cy="438.2" r="1.4"/><circle cx="629.5" cy="436.2" r="1.4"/>
+        </g>
+      </g>
+
+      <!-- scallions -->
+      <g>
+        <g fill="#7fbf5f">
+          <circle cx="523" cy="436" r="5.5"/><circle cx="562" cy="452" r="5"/>
+          <circle cx="604" cy="468" r="6"/><circle cx="646" cy="450" r="5"/>
+          <circle cx="688" cy="460" r="5.5"/><circle cx="718" cy="443" r="4.8"/>
+          <circle cx="581" cy="490" r="5.5"/><circle cx="662" cy="484" r="5"/>
+          <circle cx="543" cy="476" r="4.8"/><circle cx="700" cy="486" r="5.5"/>
+        </g>
+        <g fill="#d6ecc0">
+          <circle cx="523" cy="436" r="2.5"/><circle cx="562" cy="452" r="2.2"/>
+          <circle cx="604" cy="468" r="2.8"/><circle cx="646" cy="450" r="2.2"/>
+          <circle cx="688" cy="460" r="2.5"/><circle cx="718" cy="443" r="2.1"/>
+          <circle cx="581" cy="490" r="2.5"/><circle cx="662" cy="484" r="2.2"/>
+          <circle cx="543" cy="476" r="2.1"/><circle cx="700" cy="486" r="2.5"/>
+        </g>
+      </g>
+
+      <!-- chili flakes -->
+      <g>
+        <circle cx="735" cy="502" r="7" fill="#ff5a2a" opacity="0.3"/>
+        <circle cx="520" cy="506" r="7" fill="#ff5a2a" opacity="0.25"/>
+        <circle cx="735" cy="502" r="3.5" fill="#ff5f2d" opacity="0.9"/>
+        <circle cx="748" cy="490" r="3"   fill="#ff5f2d" opacity="0.85"/>
+        <circle cx="520" cy="506" r="3.2" fill="#ff5f2d" opacity="0.85"/>
+        <circle cx="757" cy="505" r="2.6" fill="#ff5f2d" opacity="0.8"/>
+      </g>
+
+      <!-- chopsticks' soft shadow on broth -->
+      <ellipse cx="600" cy="404" rx="258" ry="9" fill="url(#softShade)" opacity="0.5" transform="rotate(-3 600 404)"/>
+
+      <!-- chopsticks -->
+      <path d="M 336 439 L 981 386" stroke="url(#chopG)" stroke-width="9" stroke-linecap="round" fill="none"/>
+      <path d="M 330 420 L 975 367" stroke="url(#chopG)" stroke-width="8" stroke-linecap="round" fill="none"/>
+      <path d="M 334 418 L 971 365" stroke="rgba(255,225,190,0.28)" stroke-width="2" stroke-linecap="round" fill="none"/>
+      <path d="M 340 437 L 977 384" stroke="rgba(255,225,190,0.18)" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+    </svg>
+  </div>
+
+  <canvas id="fx" aria-hidden="true"></canvas>
+  <div class="vig"></div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var svg    = document.getElementById('scene-svg');
+  var stage  = document.getElementById('stage');
+  var canvas = document.getElementById('fx');
+  var glow2  = document.getElementById('glow2');
+  var ctx    = canvas.getContext('2d');
+  var reduceMq = matchMedia('(prefers-reduced-motion: reduce)');
+
+  // broth ellipse in viewBox units (for hit-testing)
+  var BOWL = { cx: 600, cy: 442, rx: 284, ry: 80 };
+  var EMITTERS = [[505,398],[560,392],[615,396],[668,400],[535,394]];
+
+  var W = 0, H = 0, dpr = 1, scale = 1;
+  var mouse = { x: 0, y: 0 };
+  var par = { rx: 0, ry: 0, trx: 0, try: 0 };
+  var puffs = [], dust = [], ripples = [];
+  var last = 0, spawnAcc = 0, running = false, lastRip = 0;
+
+  /* ---------- coordinate mapping (viewBox <-> screen) ---------- */
+  function v2s(x, y) {
+    var m = svg.getScreenCTM();
+    if (!m) return { x: 0, y: 0 };
+    var p = new DOMPoint(x, y).matrixTransform(m);
+    return p;
+  }
+  function s2v(x, y) {
+    var m = svg.getScreenCTM();
+    if (!m) return { x: 0, y: 0 };
+    return new DOMPoint(x, y).matrixTransform(m.inverse());
+  }
+  function inBroth(vx, vy) {
+    var dx = (vx - BOWL.cx) / BOWL.rx, dy = (vy - BOWL.cy) / BOWL.ry;
+    return dx * dx + dy * dy <= 1;
+  }
+
+  /* ---------- setup / resize ---------- */
+  function initDust() {
+    dust = [];
+    var n = Math.round(W * H / 26000);
+    for (var i = 0; i < n; i++) {
+      dust.push({
+        x: Math.random() * W, y: Math.random() * H,
+        s: 0.6 + Math.random() * 1.8, v: 4 + Math.random() * 10,
+        ph: Math.random() * 6.28, a: 0.04 + Math.random() * 0.16
+      });
+    }
+  }
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = W * dpr; canvas.height = H * dpr;
+    canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    var m = svg.getScreenCTM();
+    scale = m ? m.a : 1;
+    initDust();
+    if (reduceMq.matches) drawStatic();
+  }
+
+  /* ---------- particles ---------- */
+  function spawnPuff(x, y, burst) {
+    puffs.push({
+      x: x + (Math.random() * 24 - 12),
+      y: y + (Math.random() * 10 - 5),
+      vy: -(34 + Math.random() * 36) * (burst ? 1.6 : 1),
+      size: 9 + Math.random() * 13,
+      age: 0, life: 2.8 + Math.random() * 2.4,
+      ph: Math.random() * 6.28, sw: 8 + Math.random() * 14,
+      peak: 0.10 + Math.random() * 0.09
+    });
+    if (puffs.length > 90) puffs.splice(0, puffs.length - 90);
+  }
+
+  /* ---------- interaction ---------- */
+  function onMove(e) {
+    mouse.x = e.clientX; mouse.y = e.clientY;
+    par.try = (e.clientX / W - 0.5) * 7;
+    par.trx = -(e.clientY / H - 0.5) * 5;
+    document.documentElement.style.setProperty('--gx', e.clientX + 'px');
+    document.documentElement.style.setProperty('--gy', e.clientY + 'px');
+    var v = s2v(e.clientX, e.clientY);
+    if (inBroth(v.x, v.y) && e.timeStamp - lastRip > 110) {
+      lastRip = e.timeStamp;
+      ripples.push({ x: v.x, y: v.y, t: 0, big: false });
+      if (ripples.length > 12) ripples.shift();
+    }
+  }
+  function onDown(e) {
+    if (reduceMq.matches) return;
+    var v = s2v(e.clientX, e.clientY);
+    if (inBroth(v.x, v.y)) {
+      ripples.push({ x: v.x, y: v.y, t: 0, big: true });
+      if (ripples.length > 14) ripples.shift();
+      for (var i = 0; i < 12; i++) spawnPuff(v.x, v.y - 6, true);
+    }
+  }
+
+  /* ---------- simulation ---------- */
+  function step(dt) {
+    par.ry += (par.try - par.ry) * Math.min(1, dt * 4);
+    par.rx += (par.trx - par.rx) * Math.min(1, dt * 4);
+    stage.style.transform =
+      'perspective(1200px) rotateX(' + par.rx.toFixed(3) + 'deg) rotateY(' + par.ry.toFixed(3) + 'deg)';
+
+    spawnAcc += dt;
+    while (spawnAcc > 0.16) {
+      spawnAcc -= 0.16;
+      var em = EMITTERS[(Math.random() * EMITTERS.length) | 0];
+      spawnPuff(em[0], em[1], false);
+    }
+
+    var mv = s2v(mouse.x, mouse.y);
+    var wind = (mv.x - 600) * 0.03;
+    for (var i = puffs.length - 1; i >= 0; i--) {
+      var p = puffs[i];
+      p.age += dt;
+      if (p.age >= p.life) { puffs.splice(i, 1); continue; }
+      p.y += p.vy * dt;
+      p.x += (Math.sin(p.age * 1.3 + p.ph) * p.sw + wind) * dt;
+      var dx = p.x - mv.x, dy = p.y - mv.y, d2 = dx * dx + dy * dy;
+      if (d2 < 150 * 150) {
+        var d = Math.sqrt(d2) || 1, f = (1 - d / 150) * 60;
+        p.x += (dx / d) * f * dt;
+        p.y += (dy / d) * f * 0.4 * dt;
+      }
+    }
+    for (var j = ripples.length - 1; j >= 0; j--) {
+      var r = ripples[j];
+      r.t += dt / (r.big ? 1.6 : 1.1);
+      if (r.t >= 1) ripples.splice(j, 1);
+    }
+    for (var k = 0; k < dust.length; k++) {
+      var ds = dust[k];
+      ds.y -= ds.v * dt;
+      ds.x += Math.sin(ds.y * 0.01 + ds.ph) * 0.15;
+      if (ds.y < -10) { ds.y = H + 10; ds.x = Math.random() * W; }
+    }
+  }
+
+  /* ---------- rendering ---------- */
+  function puffAt(px, py, r, a) {
+    var g = ctx.createRadialGradient(px, py, 0, px, py, r);
+    g.addColorStop(0,    'rgba(255,243,228,' + a + ')');
+    g.addColorStop(0.45, 'rgba(255,236,215,' + (a * 0.5) + ')');
+    g.addColorStop(1,    'rgba(255,236,215,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(px, py, r, 0, 6.2832);
+    ctx.fill();
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    ctx.globalCompositeOperation = 'lighter';
+
+    var i;
+    for (i = 0; i < dust.length; i++) {
+      var ds = dust[i];
+      ctx.fillStyle = 'rgba(255,176,110,' + ds.a + ')';
+      ctx.beginPath();
+      ctx.arc(ds.x, ds.y, ds.s, 0, 6.2832);
+      ctx.fill();
+    }
+    for (i = 0; i < puffs.length; i++) {
+      var p = puffs[i], t = p.age / p.life;
+      var a = p.peak * (t < 0.18 ? t / 0.18 : 1 - (t - 0.18) / 0.82);
+      var s = v2s(p.x, p.y);
+      puffAt(s.x, s.y, p.size * (1 + t * 2.2) * scale, a);
+    }
+    for (i = 0; i < ripples.length; i++) {
+      var rp = ripples[i];
+      var e = 1 - Math.pow(1 - rp.t, 3);
+      var rad = (rp.big ? 110 : 80) * e + 6;
+      var sp = v2s(rp.x, rp.y);
+      var ra = (1 - rp.t) * (rp.big ? 0.5 : 0.35);
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = 'rgba(255,214,160,' + ra + ')';
+      ctx.beginPath();
+      ctx.ellipse(sp.x, sp.y, rad * scale, rad * 0.34 * scale, 0, 0, 6.2832);
+      ctx.stroke();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = 'rgba(255,214,160,' + (ra * 0.5) + ')';
+      ctx.beginPath();
+      ctx.ellipse(sp.x, sp.y, rad * 0.6 * scale, rad * 0.2 * scale, 0, 0, 6.2832);
+      ctx.stroke();
+    }
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  function drawStatic() {
+    ctx.clearRect(0, 0, W, H);
+    ctx.globalCompositeOperation = 'lighter';
+    var i;
+    for (i = 0; i < dust.length; i++) {
+      var d = dust[i];
+      ctx.fillStyle = 'rgba(255,176,110,' + (d.a * 0.8) + ')';
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.s, 0, 6.2832);
+      ctx.fill();
+    }
+    for (i = 0; i < 8; i++) {
+      var x = 545 + i * 17 + (i % 3 - 1) * 6;
+      var y = 372 - i * 46;
+      var s = v2s(x, y);
+      puffAt(s.x, s.y, (16 + i * 7) * scale, Math.max(0.02, 0.11 - i * 0.009));
+    }
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  /* ---------- loop & wiring ---------- */
+  function loop(ts) {
+    if (!running) return;
+    var dt = Math.min(0.05, (ts - last) / 1000 || 0.016);
+    last = ts;
+    step(dt);
+    draw();
+    requestAnimationFrame(loop);
+  }
+  function start() {
+    if (running) return;
+    running = true;
+    last = performance.now();
+    requestAnimationFrame(loop);
+  }
+  function stop() { running = false; }
+
+  var moveHandler = null, downHandler = null;
+  function wire() {
+    if (reduceMq.matches) {
+      if (moveHandler) { removeEventListener('pointermove', moveHandler); moveHandler = null; }
+      if (downHandler)  { removeEventListener('pointerdown', downHandler); downHandler = null; }
+      stop();
+      stage.style.transform = '';
+      drawStatic();
+    } else {
+      if (!moveHandler) {
+        moveHandler = onMove;
+        addEventListener('pointermove', moveHandler, { passive: true });
+      }
+      if (!downHandler) {
+        downHandler = onDown;
+        addEventListener('pointerdown', downHandler, { passive: true });
+      }
+      start();
+    }
+  }
+
+  addEventListener('resize', resize);
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) stop();
+    else if (!reduceMq.matches) start();
+  });
+  if (reduceMq.addEventListener) reduceMq.addEventListener('change', wire);
+
+  resize();
+  wire();
+})();
+</script>
+</body>
+</html>

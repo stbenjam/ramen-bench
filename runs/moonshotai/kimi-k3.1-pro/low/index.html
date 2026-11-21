@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ramen</title>
+<style>
+  :root{color-scheme:dark;--mx:0;--my:0}
+  *{box-sizing:border-box}
+  html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#070807}
+  body{display:grid;place-items:center;cursor:default}
+  .atmosphere{position:fixed;inset:0;pointer-events:none;background:
+    radial-gradient(ellipse at 50% 47%,rgba(121,59,20,.13) 0%,rgba(55,30,14,.06) 31%,transparent 65%),
+    radial-gradient(ellipse at 50% 110%,rgba(52,34,17,.16),transparent 58%),
+    linear-gradient(145deg,#0b0d0b,#060706 64%,#090807)}
+  .atmosphere:after{content:"";position:absolute;inset:0;opacity:.16;mix-blend-mode:soft-light;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' opacity='.3' filter='url(%23n)'/%3E%3C/svg%3E")}
+  .scene{position:relative;width:100%;height:100%;display:grid;place-items:center;perspective:1100px}
+  svg.ramen{width:min(100vw,135vh);height:auto;max-height:100vh;display:block;overflow:visible;transform:translate3d(calc(var(--mx)*7px),calc(var(--my)*5px),0) rotateX(calc(var(--my)*-1.25deg)) rotateY(calc(var(--mx)*1.5deg));transition:transform .16s ease-out;will-change:transform}
+  .halo{transform:translate(calc(var(--mx)*-5px),calc(var(--my)*-3px))}
+  .steam path{fill:none;stroke-linecap:round;mix-blend-mode:screen}
+  .steam .soft{filter:url(#steamBlur)}
+  .steam .fine{filter:url(#fineBlur)}
+  .steam-wisp{opacity:0;will-change:transform,opacity}
+  .oil{transform-box:fill-box;transform-origin:center;animation:glimmer 5s ease-in-out infinite alternate}
+  .oil:nth-child(2n){animation-delay:-2.7s;animation-duration:6.5s}
+  .oil:nth-child(3n){animation-delay:-4s;animation-duration:4s}
+  .broth-shine{animation:breathe 7s ease-in-out infinite alternate}
+  .warmth{animation:warmth 8s ease-in-out infinite alternate}
+  @keyframes glimmer{to{opacity:.48;transform:scale(.88)}}
+  @keyframes breathe{to{opacity:.68}}
+  @keyframes warmth{to{opacity:.72}}
+  @media(max-aspect-ratio:3/4){svg.ramen{width:118vw;max-width:none}}
+  @media(prefers-reduced-motion:reduce){svg.ramen,.halo{transform:none!important;transition:none}.oil,.broth-shine,.warmth{animation:none}.steam-wisp{opacity:.2!important}}
+</style>
+</head>
+<body>
+<div class="atmosphere" aria-hidden="true"></div>
+<main class="scene" aria-label="A steaming bowl of vegan ramen in warm, dark light">
+<svg class="ramen" viewBox="0 0 1200 900" role="img" aria-labelledby="bowlTitle bowlDesc" xmlns="http://www.w3.org/2000/svg">
+<title id="bowlTitle">Vegan ramen</title><desc id="bowlDesc">A handmade ceramic bowl filled with golden broth, noodles, mushrooms, greens, tofu and scallions. Gentle steam rises into the darkness.</desc>
+<defs>
+  <radialGradient id="halo"><stop stop-color="#b56627" stop-opacity=".15"/><stop offset=".48" stop-color="#7a3e19" stop-opacity=".065"/><stop offset="1" stop-color="#251b12" stop-opacity="0"/></radialGradient>
+  <radialGradient id="ground"><stop stop-color="#000" stop-opacity=".92"/><stop offset=".55" stop-color="#000" stop-opacity=".62"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+  <linearGradient id="bowlBody" x1=".22" y1="0" x2=".72" y2="1"><stop stop-color="#3a3931"/><stop offset=".22" stop-color="#202622"/><stop offset=".52" stop-color="#111715"/><stop offset=".78" stop-color="#0a0e0d"/><stop offset="1" stop-color="#030605"/></linearGradient>
+  <linearGradient id="bowlGlaze" x1="0" y1="0" x2="1" y2=".8"><stop stop-color="#b9a575" stop-opacity=".24"/><stop offset=".26" stop-color="#7c8064" stop-opacity=".08"/><stop offset=".6" stop-color="#0a0e0d" stop-opacity="0"/><stop offset="1" stop-color="#55706a" stop-opacity=".1"/></linearGradient>
+  <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#777467"/><stop offset=".18" stop-color="#333a33"/><stop offset=".5" stop-color="#111713"/><stop offset=".83" stop-color="#2b3029"/><stop offset="1" stop-color="#8b8168"/></linearGradient>
+  <radialGradient id="broth" cx="48%" cy="39%" r="64%"><stop stop-color="#b87724"/><stop offset=".35" stop-color="#8b4d16"/><stop offset=".68" stop-color="#59300e"/><stop offset=".89" stop-color="#2c1c0d"/><stop offset="1" stop-color="#15130c"/></radialGradient>
+  <radialGradient id="brothLight" cx="50%" cy="50%" r="50%"><stop stop-color="#ffd47a" stop-opacity=".24"/><stop offset=".5" stop-color="#e6a441" stop-opacity=".07"/><stop offset="1" stop-color="#db8127" stop-opacity="0"/></radialGradient>
+  <linearGradient id="nori" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#243428"/><stop offset=".38" stop-color="#101c15"/><stop offset=".72" stop-color="#1e2b1c"/><stop offset="1" stop-color="#080f0b"/></linearGradient>
+  <linearGradient id="tofuTop" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffe2a0"/><stop offset=".42" stop-color="#e6b761"/><stop offset="1" stop-color="#bc7832"/></linearGradient>
+  <linearGradient id="tofuSide" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#c58b42"/><stop offset="1" stop-color="#70401d"/></linearGradient>
+  <radialGradient id="mushroom" cx="38%" cy="25%" r="80%"><stop stop-color="#d5a66b"/><stop offset=".38" stop-color="#9b6439"/><stop offset=".8" stop-color="#51311e"/><stop offset="1" stop-color="#2b2017"/></radialGradient>
+  <linearGradient id="stem"><stop stop-color="#b6c57a"/><stop offset=".5" stop-color="#eef0b2"/><stop offset="1" stop-color="#718845"/></linearGradient>
+  <linearGradient id="leaf" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#809c3e"/><stop offset=".36" stop-color="#3e672d"/><stop offset="1" stop-color="#122e21"/></linearGradient>
+  <linearGradient id="chili"><stop stop-color="#ffb148"/><stop offset=".4" stop-color="#d5581f"/><stop offset="1" stop-color="#6b1f0e"/></linearGradient>
+  <filter id="shadow" x="-40%" y="-80%" width="180%" height="260%"><feGaussianBlur stdDeviation="24"/></filter>
+  <filter id="steamBlur" x="-100%" y="-30%" width="300%" height="160%"><feGaussianBlur stdDeviation="9"/></filter>
+  <filter id="fineBlur" x="-60%" y="-20%" width="220%" height="140%"><feGaussianBlur stdDeviation="2.2"/></filter>
+  <filter id="soft"><feGaussianBlur stdDeviation="5"/></filter>
+  <filter id="ingredientShadow" x="-30%" y="-40%" width="160%" height="190%"><feDropShadow dx="0" dy="7" stdDeviation="5" flood-color="#120b04" flood-opacity=".65"/></filter>
+  <clipPath id="soupClip"><ellipse cx="600" cy="456" rx="322" ry="147"/></clipPath>
+  <clipPath id="bodyClip"><path d="M265 445C274 585 345 708 460 752C521 775 679 775 740 752C855 708 926 585 935 445Z"/></clipPath>
+  <pattern id="noriTexture" width="18" height="18" patternUnits="userSpaceOnUse"><path d="M1 5l5-3m4 12l6-7M2 17l3-5" stroke="#78906a" stroke-opacity=".14" stroke-width="1.2"/><circle cx="13" cy="3" r="1" fill="#9fa474" fill-opacity=".12"/></pattern>
+</defs>
+
+<ellipse class="halo warmth" cx="600" cy="470" rx="510" ry="420" fill="url(#halo)"/>
+<ellipse cx="600" cy="769" rx="370" ry="65" fill="url(#ground)" filter="url(#shadow)"/>
+<ellipse cx="600" cy="758" rx="250" ry="30" fill="#000" opacity=".72" filter="url(#soft)"/>
+
+<!-- Steam is animated as translucent, soft calligraphic wisps. -->
+<g class="steam" aria-hidden="true">
+  <g class="steam-wisp" data-phase="0"><path class="soft" d="M487 390C423 318 517 282 481 210C454 157 486 121 516 83" stroke="#d8d6bd" stroke-opacity=".23" stroke-width="17"/><path class="fine" d="M487 390C423 318 517 282 481 210C454 157 486 121 516 83" stroke="#fff3d2" stroke-opacity=".25" stroke-width="3"/></g>
+  <g class="steam-wisp" data-phase="1.3"><path class="soft" d="M582 365C636 306 555 258 582 199C607 145 650 131 615 65" stroke="#e5dfc9" stroke-opacity=".2" stroke-width="20"/><path class="fine" d="M582 365C636 306 555 258 582 199C607 145 650 131 615 65" stroke="#fff5dc" stroke-opacity=".2" stroke-width="3"/></g>
+  <g class="steam-wisp" data-phase="2.6"><path class="soft" d="M683 385C625 323 713 277 682 223C652 171 693 143 730 113" stroke="#d5d8c5" stroke-opacity=".2" stroke-width="15"/><path class="fine" d="M683 385C625 323 713 277 682 223C652 171 693 143 730 113" stroke="#fff5db" stroke-opacity=".21" stroke-width="2.5"/></g>
+  <g class="steam-wisp" data-phase="3.9"><path class="soft" d="M544 369C506 322 548 290 536 246C526 204 487 187 509 147" stroke="#dddcca" stroke-opacity=".14" stroke-width="11"/></g>
+  <g class="steam-wisp" data-phase="5.2"><path class="soft" d="M742 403C790 337 719 306 753 253C777 216 799 189 774 158" stroke="#e2dfc9" stroke-opacity=".14" stroke-width="12"/></g>
+</g>
+
+<!-- Deep, hand-glazed ceramic body. -->
+<path d="M265 445C274 585 345 708 460 752C521 775 679 775 740 752C855 708 926 585 935 445Z" fill="url(#bowlBody)" stroke="#343a31" stroke-width="3"/>
+<g clip-path="url(#bodyClip)">
+  <path d="M283 462C308 605 391 717 493 749C407 691 364 578 356 464Z" fill="url(#bowlGlaze)" opacity=".72"/>
+  <path d="M829 464C817 598 766 694 697 753C817 716 902 596 925 452Z" fill="#637063" opacity=".045"/>
+  <path d="M300 557C428 606 764 611 901 549M330 621C466 663 730 669 869 614M381 687C496 715 690 720 814 682" fill="none" stroke="#9a9274" stroke-opacity=".055" stroke-width="3"/>
+  <path d="M311 513C326 616 393 700 475 735" fill="none" stroke="#ddd0a1" stroke-opacity=".08" stroke-width="9" filter="url(#soft)"/>
+  <path d="M455 752Q600 780 745 752L723 774Q600 798 477 774Z" fill="#050807"/>
+  <path d="M478 765Q600 786 722 765" fill="none" stroke="#616252" stroke-opacity=".22" stroke-width="3"/>
+</g>
+
+<!-- Heavy rim and rich miso broth. -->
+<ellipse cx="600" cy="445" rx="340" ry="162" fill="url(#rim)"/>
+<ellipse cx="600" cy="450" rx="329" ry="153" fill="#12150e" stroke="#a49a7b" stroke-opacity=".32" stroke-width="2"/>
+<ellipse cx="600" cy="456" rx="322" ry="147" fill="url(#broth)"/>
+<g clip-path="url(#soupClip)">
+  <ellipse class="broth-shine" id="soupLight" cx="520" cy="399" rx="270" ry="128" fill="url(#brothLight)"/>
+  <path d="M276 449C368 389 424 407 486 416S628 384 711 405S842 463 924 433" fill="none" stroke="#efad4b" stroke-opacity=".1" stroke-width="7" filter="url(#soft)"/>
+  <path d="M302 490C413 533 455 479 546 499S737 543 895 485" fill="none" stroke="#1f170b" stroke-opacity=".25" stroke-width="12" filter="url(#soft)"/>
+
+  <!-- Nori rises from the back of the bowl. -->
+  <g filter="url(#ingredientShadow)">
+    <path d="M383 432L367 290Q414 274 478 306L495 442Z" fill="url(#nori)" stroke="#43513a" stroke-width="2"/>
+    <path d="M383 432L367 290Q414 274 478 306L495 442Z" fill="url(#noriTexture)"/>
+    <path d="M444 431L460 282Q512 293 548 324L526 447Z" fill="url(#nori)" stroke="#344732" stroke-width="2"/>
+    <path d="M444 431L460 282Q512 293 548 324L526 447Z" fill="url(#noriTexture)"/>
+    <path d="M382 302Q422 295 464 315M462 296Q499 306 535 329" fill="none" stroke="#9ba47c" stroke-opacity=".14" stroke-width="3"/>
+  </g>
+
+  <!-- Noodles, layered in loose, silky ribbons. -->
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round" filter="url(#ingredientShadow)">
+    <g stroke="#553313" stroke-width="13" opacity=".75">
+      <path d="M452 441C475 404 549 407 569 436S562 483 522 479S461 489 486 516S579 539 610 509"/>
+      <path d="M555 395C594 375 672 390 666 423S604 458 623 486S716 500 747 466"/>
+      <path d="M493 413C531 389 609 414 594 446S517 461 542 491S640 514 667 485"/>
+      <path d="M584 439C626 414 713 421 718 455S677 495 647 477S596 479 607 511"/>
+      <path d="M443 471C414 500 478 526 521 512S592 482 620 518"/>
+    </g>
+    <g stroke="#e9ba64" stroke-width="8">
+      <path d="M452 437C475 400 549 403 569 432S562 479 522 475S461 485 486 512S579 535 610 505"/>
+      <path d="M555 391C594 371 672 386 666 419S604 454 623 482S716 496 747 462"/>
+      <path d="M493 409C531 385 609 410 594 442S517 457 542 487S640 510 667 481"/>
+      <path d="M584 435C626 410 713 417 718 451S677 491 647 473S596 475 607 507"/>
+      <path d="M443 467C414 496 478 522 521 508S592 478 620 514"/>
+      <path d="M514 399C497 426 523 440 554 433S616 409 641 438"/>
+      <path d="M480 455C522 430 569 450 558 471S519 496 550 510"/>
+      <path d="M620 398C604 421 635 440 674 433S737 429 754 450"/>
+    </g>
+    <g stroke="#ffe0a0" stroke-opacity=".55" stroke-width="2.2">
+      <path d="M452 434C475 397 549 400 569 429S562 476 522 472S461 482 486 509"/>
+      <path d="M555 388C594 368 672 383 666 416S604 451 623 479"/>
+      <path d="M493 406C531 382 609 407 594 439S517 454 542 484"/>
+      <path d="M584 432C626 407 713 414 718 448"/>
+    </g>
+  </g>
+
+  <!-- Shiitake caps with pale star cuts. -->
+  <g filter="url(#ingredientShadow)">
+    <g transform="translate(747 387) rotate(12)">
+      <path d="M-65 24C-62-36 47-53 68 13C77 43 36 64-5 61C-40 60-68 49-65 24Z" fill="url(#mushroom)" stroke="#c29962" stroke-opacity=".32" stroke-width="2"/>
+      <path d="M-38 8L32 35M-24 39L22-13M-8-18L4 47" stroke="#e5c18a" stroke-width="8" stroke-linecap="round" opacity=".76"/>
+      <path d="M-38 8L32 35M-24 39L22-13M-8-18L4 47" stroke="#5b3822" stroke-width="2" stroke-linecap="round" opacity=".5"/>
+      <path d="M-48 1C-30-30 19-38 46-9" fill="none" stroke="#f4d19b" stroke-opacity=".18" stroke-width="5"/>
+    </g>
+    <g transform="translate(816 443) rotate(29) scale(.72)">
+      <path d="M-65 24C-62-36 47-53 68 13C77 43 36 64-5 61C-40 60-68 49-65 24Z" fill="url(#mushroom)"/>
+      <path d="M-38 8L32 35M-24 39L22-13" stroke="#d9b67d" stroke-width="9" stroke-linecap="round" opacity=".7"/>
+    </g>
+  </g>
+
+  <!-- Baby bok choy. -->
+  <g transform="translate(354 435) rotate(-16)" filter="url(#ingredientShadow)">
+    <path d="M51 71C51 35 34 2 10-28M67 69C66 26 77-3 99-25M59 63C44 25 48-8 50-38" fill="none" stroke="url(#stem)" stroke-width="20" stroke-linecap="round"/>
+    <path d="M10-22C-42-32-51-85-18-105C13-124 45-79 36-51C29-31 20-23 10-22Z" fill="url(#leaf)"/>
+    <path d="M49-34C14-68 34-117 67-113C103-109 100-58 78-40C66-31 56-29 49-34Z" fill="url(#leaf)"/>
+    <path d="M97-20C83-56 117-91 147-72C175-54 147-12 119-7C109-5 102-10 97-20Z" fill="url(#leaf)"/>
+    <path d="M10-29L-16-91M53-42L66-101M103-25L140-62" fill="none" stroke="#b3c569" stroke-opacity=".35" stroke-width="3"/>
+    <path d="M-8-71L17-63M58-76L82-67M116-43L134-42" fill="none" stroke="#aec369" stroke-opacity=".18" stroke-width="2"/>
+  </g>
+
+  <!-- Golden crisp tofu. -->
+  <g filter="url(#ingredientShadow)">
+    <g transform="translate(684 508) rotate(-8)">
+      <path d="M-56-26L25-42L65-12L-18 8Z" fill="url(#tofuTop)" stroke="#f4cc81" stroke-opacity=".4"/>
+      <path d="M-18 8L65-12L61 43L-20 62Z" fill="url(#tofuSide)"/>
+      <path d="M-56-26L-18 8L-20 62L-56 26Z" fill="#97602c"/>
+      <path d="M-43-22L19-33M-32-11L37-26M-17 0L50-16" stroke="#8a4b21" stroke-opacity=".45" stroke-width="3"/>
+      <circle cx="-8" cy="-20" r="3" fill="#71401c" opacity=".5"/><circle cx="29" cy="-12" r="2.5" fill="#71401c" opacity=".5"/>
+      <path d="M-48-24L21-37" stroke="#fff0bd" stroke-opacity=".36" stroke-width="3"/>
+    </g>
+    <g transform="translate(775 524) rotate(14) scale(.76)">
+      <path d="M-56-26L25-42L65-12L-18 8Z" fill="url(#tofuTop)"/>
+      <path d="M-18 8L65-12L61 43L-20 62Z" fill="url(#tofuSide)"/>
+      <path d="M-56-26L-18 8L-20 62L-56 26Z" fill="#97602c"/>
+      <path d="M-43-22L19-33M-32-11L37-26M-17 0L50-16" stroke="#8a4b21" stroke-opacity=".4" stroke-width="4"/>
+    </g>
+  </g>
+
+  <!-- Scallion rings. -->
+  <g fill="none" stroke="#9dbc52" stroke-width="6" filter="url(#ingredientShadow)">
+    <ellipse cx="567" cy="396" rx="18" ry="9" transform="rotate(18 567 396)"/>
+    <ellipse cx="620" cy="468" rx="15" ry="8" transform="rotate(-22 620 468)"/>
+    <ellipse cx="488" cy="496" rx="17" ry="8" transform="rotate(25 488 496)"/>
+    <ellipse cx="714" cy="449" rx="14" ry="7" transform="rotate(8 714 449)"/>
+    <ellipse cx="555" cy="531" rx="16" ry="7" transform="rotate(-12 555 531)"/>
+    <ellipse cx="405" cy="491" rx="13" ry="7" transform="rotate(28 405 491)"/>
+    <ellipse cx="650" cy="379" rx="12" ry="6" transform="rotate(-15 650 379)"/>
+  </g>
+  <g fill="none" stroke="#d4df7b" stroke-opacity=".55" stroke-width="2">
+    <ellipse cx="567" cy="394" rx="15" ry="6" transform="rotate(18 567 394)"/><ellipse cx="620" cy="466" rx="12" ry="5" transform="rotate(-22 620 466)"/><ellipse cx="488" cy="494" rx="14" ry="5" transform="rotate(25 488 494)"/>
+  </g>
+
+  <!-- Chili oil, sesame, and tiny aromatics. -->
+  <g fill="url(#chili)">
+    <ellipse class="oil" cx="406" cy="388" rx="18" ry="8" transform="rotate(-12 406 388)"/><ellipse class="oil" cx="850" cy="480" rx="14" ry="7"/><ellipse class="oil" cx="584" cy="558" rx="12" ry="6"/><ellipse class="oil" cx="459" cy="539" rx="9" ry="5"/><ellipse class="oil" cx="699" cy="365" rx="11" ry="5"/><ellipse class="oil" cx="801" cy="484" rx="7" ry="4"/><ellipse class="oil" cx="358" cy="470" rx="8" ry="4"/><ellipse class="oil" cx="624" cy="540" rx="6" ry="3"/>
+  </g>
+  <g fill="#f3d59a" opacity=".88">
+    <ellipse cx="728" cy="468" rx="4" ry="2" transform="rotate(35 728 468)"/><ellipse cx="697" cy="488" rx="4" ry="2" transform="rotate(-20 697 488)"/><ellipse cx="748" cy="490" rx="3.5" ry="2"/><ellipse cx="521" cy="461" rx="4" ry="2" transform="rotate(40 521 461)"/><ellipse cx="506" cy="480" rx="3" ry="1.8"/><ellipse cx="803" cy="408" rx="4" ry="2"/><ellipse cx="783" cy="416" rx="3" ry="1.8" transform="rotate(50 783 416)"/><ellipse cx="581" cy="450" rx="3" ry="1.7"/><ellipse cx="461" cy="469" rx="3.5" ry="2"/>
+  </g>
+  <g stroke="#304922" stroke-width="4" stroke-linecap="round">
+    <path d="M839 461l17-11M826 470l14-4M459 385l12-12M535 552l13-7M611 386l12-8"/>
+  </g>
+</g>
+
+<!-- Front lip catches a final line of warm light. -->
+<path d="M264 449C274 535 414 606 600 606C786 606 926 535 936 449C918 548 776 589 600 589C424 589 282 548 264 449Z" fill="url(#rim)" opacity=".96"/>
+<path d="M279 483C323 552 450 591 600 591C750 591 877 552 921 483" fill="none" stroke="#c4ae82" stroke-opacity=".24" stroke-width="3"/>
+<path d="M327 535C393 572 486 588 565 590" fill="none" stroke="#f2d49b" stroke-opacity=".13" stroke-width="5" filter="url(#soft)"/>
+</svg>
+</main>
+<script>
+(() => {
+  const root = document.documentElement;
+  const svg = document.querySelector('.ramen');
+  const wisps = [...document.querySelectorAll('.steam-wisp')];
+  const light = document.getElementById('soupLight');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  let targetX = 0, targetY = 0, x = 0, y = 0, raf = 0;
+  const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
+
+  function pointer(e) {
+    if (reduced.matches) return;
+    targetX = clamp((e.clientX / innerWidth - .5) * 2, -1, 1);
+    targetY = clamp((e.clientY / innerHeight - .5) * 2, -1, 1);
+  }
+  function leave() { targetX = targetY = 0; }
+
+  function frame(ms) {
+    if (reduced.matches) { raf = 0; return; }
+    const t = ms / 1000;
+    x += (targetX - x) * .045;
+    y += (targetY - y) * .045;
+    root.style.setProperty('--mx', x.toFixed(4));
+    root.style.setProperty('--my', y.toFixed(4));
+    light.setAttribute('cx', 520 + x * 35);
+    light.setAttribute('cy', 399 + y * 14);
+    wisps.forEach((w, i) => {
+      const phase = +w.dataset.phase;
+      const cycle = (t * .105 + i * .193) % 1;
+      const fade = Math.sin(cycle * Math.PI);
+      const drift = Math.sin(t * .55 + phase) * 13 + x * (i - 2) * 2;
+      w.style.transform = `translate(${drift}px,${-cycle * 35}px) scale(${1 + cycle * .1})`;
+      w.style.opacity = (fade * .82).toFixed(3);
+    });
+    raf = requestAnimationFrame(frame);
+  }
+  function motionPreference() {
+    cancelAnimationFrame(raf);
+    if (reduced.matches) {
+      root.style.setProperty('--mx', 0);
+      root.style.setProperty('--my', 0);
+      wisps.forEach((w, i) => { w.style.transform = `translate(${i * 3 - 6}px,-8px)`; });
+      light.setAttribute('cx', 520); light.setAttribute('cy', 399);
+    } else raf = requestAnimationFrame(frame);
+  }
+  addEventListener('pointermove', pointer, {passive:true});
+  addEventListener('pointerleave', leave, {passive:true});
+  addEventListener('blur', leave);
+  reduced.addEventListener('change', motionPreference);
+  motionPreference();
+})();
+</script>
+</body>
+</html>

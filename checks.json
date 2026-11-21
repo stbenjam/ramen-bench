@@ -535,6 +535,54 @@
     "thinkingmachines/inkling-2-mini/minimal": {
       "reward": 1,
       "violations": []
+    },
+    "moonshotai/kimi-k3.1-pro/max": {
+      "reward": 1,
+      "violations": []
+    },
+    "moonshotai/kimi-k3.1-pro/xhigh": {
+      "reward": 1,
+      "violations": []
+    },
+    "moonshotai/kimi-k3.1-pro/high": {
+      "reward": 1,
+      "violations": []
+    },
+    "moonshotai/kimi-k3.1-pro/medium": {
+      "reward": 1,
+      "violations": []
+    },
+    "moonshotai/kimi-k3.1-pro/low": {
+      "reward": 1,
+      "violations": []
+    },
+    "moonshotai/kimi-k3.1-pro/minimal": {
+      "reward": 1,
+      "violations": []
+    },
+    "qwen/qwen3.8-27b/max": {
+      "reward": 1,
+      "violations": []
+    },
+    "qwen/qwen3.8-27b/xhigh": {
+      "reward": 1,
+      "violations": []
+    },
+    "qwen/qwen3.8-27b/high": {
+      "reward": 1,
+      "violations": []
+    },
+    "qwen/qwen3.8-27b/medium": {
+      "reward": 1,
+      "violations": []
+    },
+    "qwen/qwen3.8-27b/low": {
+      "reward": 1,
+      "violations": []
+    },
+    "qwen/qwen3.8-27b/minimal": {
+      "reward": 1,
+      "violations": []
     }
   }
 }

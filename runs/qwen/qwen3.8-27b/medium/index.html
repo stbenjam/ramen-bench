@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ramen</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html, body {
+    height: 100%;
+    overflow: hidden;
+    background: #07090c;
+  }
+
+  #scene {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    perspective: 1300px;
+    background:
+      radial-gradient(120vmin 90vmin at 50% 40%, #20170f 0%, #120d0a 38%, #0a0c10 72%, #06080a 100%);
+  }
+
+  /* soft warm ambient lights drifting slowly */
+  .glow {
+    position: absolute;
+    border-radius: 50%;
+    pointer-events: none;
+    filter: blur(60px);
+    mix-blend-mode: screen;
+    will-change: transform;
+  }
+  .glow-a {
+    width: 70vmin; height: 46vmin;
+    left: 12%; top: 8%;
+    background: radial-gradient(closest-side, rgba(255,140,60,.16), rgba(255,120,50,0));
+    animation: driftA 19s ease-in-out infinite alternate;
+  }
+  .glow-b {
+    width: 60vmin; height: 40vmin;
+    right: 8%; bottom: 6%;
+    background: radial-gradient(closest-side, rgba(255,90,40,.12), rgba(255,90,40,0));
+    animation: driftB 24s ease-in-out infinite alternate;
+  }
+  @keyframes driftA {
+    from { transform: translate(0, 0) scale(1); }
+    to   { transform: translate(6vmin, 4vmin) scale(1.12); }
+  }
+  @keyframes driftB {
+    from { transform: translate(0, 0) scale(1.05); }
+    to   { transform: translate(-5vmin, -3vmin) scale(0.95); }
+  }
+
+  /* warm light that follows the cursor */
+  #mouseLight {
+    position: absolute;
+    width: 44vmin; height: 44vmin;
+    border-radius: 50%;
+    pointer-events: none;
+    mix-blend-mode: screen;
+    background: radial-gradient(closest-side, rgba(255,170,80,.10), rgba(255,150,60,0));
+    transform: translate(-50%, -50%);
+    left: 50%; top: 40%;
+    opacity: 0;
+    transition: opacity 1.2s ease;
+    will-change: transform;
+  }
+  #mouseLight.on { opacity: 1; }
+
+  /* gentle vignette */
+  #vignette {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(115% 95% at 50% 46%, transparent 52%, rgba(0,0,0,.55) 100%);
+  }
+
+  /* the bowl: parallax target + slow bobbing */
+  #tilt {
+    position: relative;
+    width: min(80vmin, 680px);
+    aspect-ratio: 1;
+    transform-style: preserve-3d;
+    will-change: transform;
+  }
+  #bob {
+    position: absolute;
+    inset: 0;
+    animation: bob 9s ease-in-out infinite;
+  }
+  @keyframes bob {
+    0%, 100% { transform: translateY(0); }
+    50%      { transform: translateY(-0.9%); }
+  }
+
+  #bowl {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  #steam {
+    position: absolute;
+    inset: -30% 0 0 0;
+    width: 100%;
+    height: 130%;
+    pointer-events: none;
+  }
+
+  .swirl {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: swirl 26s linear infinite;
+  }
+  @keyframes swirl { to { transform: rotate(360deg); } }
+
+  .shimmer { animation: shimmer 4.5s ease-in-out infinite; }
+  @keyframes shimmer {
+    0%, 100% { opacity: .25; }
+    50%      { opacity: .75; }
+  }
+
+  .broth-glint { animation: glint 6s ease-in-out infinite; }
+  @keyframes glint {
+    0%, 100% { opacity: .10; }
+    50%      { opacity: .30; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .glow, #bob, .swirl, .shimmer, .broth-glint { animation: none !important; }
+    #mouseLight { transition: none; }
+  }
+</style>
+</head>
+<body>
+<div id="scene">
+  <div class="glow glow-a"></div>
+  <div class="glow glow-b"></div>
+  <div id="mouseLight"></div>
+
+  <div id="tilt">
+    <div id="bob">
+      <svg id="bowl" viewBox="0 0 600 600" aria-hidden="true">
+        <defs>
+          <linearGradient id="bowlBody" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0"  stop-color="#46505c"/>
+            <stop offset=".35" stop-color="#2f3843"/>
+            <stop offset="1"  stop-color="#151b22"/>
+          </linearGradient>
+          <linearGradient id="bowlSheen" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0"   stop-color="rgba(255,190,130,.34)"/>
+            <stop offset=".45" stop-color="rgba(255,190,130,0)"/>
+          </linearGradient>
+          <radialGradient id="broth" cx=".46" cy=".40" r=".75">
+            <stop offset="0"   stop-color="#ffcf82"/>
+            <stop offset=".38" stop-color="#eda04e"/>
+            <stop offset=".75" stop-color="#b26a28"/>
+            <stop offset="1"   stop-color="#8a4b1a"/>
+          </radialGradient>
+          <radialGradient id="brothShine" cx=".5" cy=".5" r=".5">
+            <stop offset="0" stop-color="rgba(255,226,170,.5)"/>
+            <stop offset="1" stop-color="rgba(255,226,170,0)"/>
+          </radialGradient>
+          <radialGradient id="brothRimDark" cx=".5" cy=".5" r=".5">
+            <stop offset=".72" stop-color="rgba(70,30,8,0)"/>
+            <stop offset="1"   stop-color="rgba(70,30,8,.55)"/>
+          </radialGradient>
+          <linearGradient id="nori" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#22302a"/>
+            <stop offset="1" stop-color="#131c17"/>
+          </linearGradient>
+          <linearGradient id="tofu" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#faf3e3"/>
+            <stop offset="1" stop-color="#e9dcc0"/>
+          </linearGradient>
+          <filter id="soft" x="-40%" y="-40%" width="180%" height="180%">
+            <feGaussianBlur stdDeviation="9"/>
+          </filter>
+          <clipPath id="brothClip">
+            <ellipse cx="300" cy="262" rx="160" ry="48"/>
+          </clipPath>
+        </defs>
+
+        <!-- table shadow + warm underglow -->
+        <ellipse cx="300" cy="468" rx="270" ry="36" fill="rgba(255,150,60,.05)"/>
+        <ellipse cx="300" cy="452" rx="205" ry="38" fill="rgba(0,0,0,.6)" filter="url(#soft)"/>
+
+        <!-- bowl foot -->
+        <ellipse cx="300" cy="448" rx="62" ry="12" fill="#0c1116"/>
+
+        <!-- bowl body -->
+        <path d="M 490 258
+                 A 190 66 0 0 1 110 258
+                 C 106 352 172 448 300 448
+                 C 428 448 494 352 490 258 Z"
+              fill="url(#bowlBody)"/>
+        <!-- warm candle sheen on upper body -->
+        <path d="M 490 258
+                 A 190 66 0 0 1 110 258
+                 C 106 352 172 448 300 448
+                 C 428 448 494 352 490 258 Z"
+              fill="url(#bowlSheen)"/>
+        <!-- ceramic band -->
+        <path d="M 128 344 C 158 402 226 434 300 434 C 374 434 442 402 472 344"
+              fill="none" stroke="#5e3a24" stroke-width="11" stroke-linecap="round" opacity=".85"/>
+        <path d="M 122 330 C 152 388 222 420 300 420 C 378 420 448 388 478 330"
+              fill="none" stroke="rgba(255,190,120,.28)" stroke-width="3" stroke-linecap="round"/>
+
+        <!-- rim -->
+        <ellipse cx="300" cy="258" rx="190" ry="66" fill="#3d4650"/>
+        <ellipse cx="300" cy="258" rx="172" ry="57" fill="#232a32"/>
+        <!-- inner wall shadow -->
+        <ellipse cx="300" cy="260" rx="163" ry="52" fill="rgba(0,0,0,.35)"/>
+
+        <!-- broth -->
+        <ellipse cx="300" cy="262" rx="160" ry="48" fill="url(#broth)"/>
+
+        <!-- toppings clipped to broth -->
+        <g clip-path="url(#brothClip)">
+          <!-- moving light swirl on the broth surface -->
+          <g class="swirl">
+            <ellipse cx="318" cy="256" rx="118" ry="30" fill="url(#brothShine)" opacity=".16"/>
+          </g>
+          <!-- dark rim of broth -->
+          <ellipse cx="300" cy="262" rx="160" ry="48" fill="url(#brothRimDark)"/>
+
+          <!-- chili-oil swirls -->
+          <path d="M 224 238 C 268 224 330 226 362 244 C 330 254 276 256 246 248 Z"
+                fill="rgba(209,74,26,.45)"/>
+          <path d="M 300 292 C 330 284 366 286 384 296 C 356 304 318 304 300 298 Z"
+                fill="rgba(209,74,26,.35)"/>
+          <path d="M 210 276 C 232 268 254 270 268 278 C 250 284 228 284 214 280 Z"
+                fill="rgba(209,74,26,.3)"/>
+
+          <!-- noodles -->
+          <g fill="none" stroke-linecap="round">
+            <g stroke="#d8b06a" stroke-width="8" opacity=".55" transform="translate(0,3)">
+              <path d="M150 245 C 200 233 242 258 300 248 S 402 238 452 252"/>
+              <path d="M160 265 C 212 252 262 276 322 264 S 412 258 446 272"/>
+              <path d="M156 286 C 216 272 272 296 332 284 S 422 276 448 290"/>
+              <path d="M172 303 C 232 291 292 308 352 298 S 424 292 440 301"/>
+              <path d="M210 230 C 199 258 225 270 213 296"/>
+              <path d="M380 228 C 393 256 367 268 381 294"/>
+              <path d="M298 226 C 286 252 312 266 300 292"/>
+            </g>
+            <g stroke="#f7e2a8" stroke-width="6.5">
+              <path d="M150 245 C 200 233 242 258 300 248 S 402 238 452 252"/>
+              <path d="M160 265 C 212 252 262 276 322 264 S 412 258 446 272"/>
+              <path d="M156 286 C 216 272 272 296 332 284 S 422 276 448 290"/>
+              <path d="M172 303 C 232 291 292 308 352 298 S 424 292 440 301"/>
+              <path d="M210 230 C 199 258 225 270 213 296"/>
+              <path d="M380 228 C 393 256 367 268 381 294"/>
+              <path d="M298 226 C 286 252 312 266 300 292"/>
+            </g>
+          </g>
+
+          <!-- nori strip -->
+          <g transform="rotate(6 392 240)">
+            <rect x="364" y="220" width="56" height="42" rx="6" fill="url(#nori)"/>
+            <rect x="374" y="220" width="4"  height="42" fill="rgba(255,255,255,.05)"/>
+            <rect x="396" y="220" width="4"  height="42" fill="rgba(255,255,255,.05)"/>
+          </g>
+
+          <!-- tofu cubes -->
+          <g transform="rotate(-12 200 242)">
+            <rect x="180" y="230" width="28" height="20" rx="5" fill="url(#tofu)"/>
+            <rect x="180" y="245" width="28" height="5"  rx="2.5" fill="rgba(120,90,40,.35)"/>
+          </g>
+          <g transform="rotate(9 238 254)">
+            <rect x="222" y="244" width="25" height="18" rx="5" fill="url(#tofu)"/>
+            <rect x="222" y="257" width="25" height="5"  rx="2.5" fill="rgba(120,90,40,.35)"/>
+          </g>
+          <g transform="rotate(-5 316 236)">
+            <rect x="302" y="226" width="23" height="16" rx="5" fill="url(#tofu)" opacity=".95"/>
+          </g>
+
+          <!-- enoki / julienned carrot tangles -->
+          <g fill="none" stroke-linecap="round">
+            <path d="M296 292 C 312 282 334 283 346 294" stroke="#f0a13c" stroke-width="4"/>
+            <path d="M306 298 C 320 289 338 290 348 298" stroke="#e8902c" stroke-width="3.5"/>
+            <path d="M258 296 C 270 287 290 287 300 296" stroke="#f0a13c" stroke-width="4"/>
+            <path d="M416 268 C 428 261 442 262 450 270" stroke="#f0a13c" stroke-width="3.5"/>
+          </g>
+
+          <!-- scallion rings -->
+          <g>
+            <circle cx="252" cy="238" r="5.2" fill="#63b34f"/><circle cx="252" cy="238" r="2.4" fill="#c9e8a8"/>
+            <circle cx="312" cy="247" r="4.8" fill="#6db854"/><circle cx="312" cy="247" r="2.2" fill="#cfeab4"/>
+            <circle cx="272" cy="283" r="5"   fill="#5aa946"/><circle cx="272" cy="283" r="2.3" fill="#c2e39c"/>
+            <circle cx="362" cy="262" r="4.6" fill="#63b34f"/><circle cx="362" cy="262" r="2.1" fill="#cdeab2"/>
+            <circle cx="198" cy="268" r="5"   fill="#6db854"/><circle cx="198" cy="268" r="2.3" fill="#d2ecb6"/>
+            <circle cx="404" cy="286" r="4.6" fill="#5aa946"/><circle cx="404" cy="286" r="2.1" fill="#c6e59e"/>
+            <circle cx="336" cy="300" r="4.4" fill="#63b34f"/><circle cx="336" cy="300" r="2"   fill="#d0ecb4"/>
+            <circle cx="182" cy="290" r="4.4" fill="#6db854"/><circle cx="182" cy="290" r="2"   fill="#cdeab2"/>
+            <circle cx="432" cy="242" r="4.2" fill="#5aa946"/><circle cx="432" cy="242" r="1.9" fill="#c8e59e"/>
+            <circle cx="240" cy="306" r="4.2" fill="#63b34f"/><circle cx="240" cy="306" r="1.9" fill="#d0ecb4"/>
+          </g>
+
+          <!-- sesame seeds -->
+          <g fill="rgba(255,248,230,.85)">
+            <ellipse cx="230" cy="256" rx="2.6" ry="1.5" transform="rotate(30 230 256)"/>
+            <ellipse cx="286" cy="236" rx="2.6" ry="1.5" transform="rotate(-20 286 236)"/>
+            <ellipse cx="342" cy="234" rx="2.6" ry="1.5" transform="rotate(60 342 234)"/>
+            <ellipse cx="388" cy="298" rx="2.6" ry="1.5" transform="rotate(-40 388 298)"/>
+            <ellipse cx="214" cy="284" rx="2.6" ry="1.5" transform="rotate(15 214 284)"/>
+            <ellipse cx="352" cy="282" rx="2.6" ry="1.5" transform="rotate(-60 352 282)"/>
+            <ellipse cx="300" cy="266" rx="2.6" ry="1.5" transform="rotate(45 300 266)"/>
+            <ellipse cx="418" cy="252" rx="2.4" ry="1.4" transform="rotate(10 418 252)"/>
+          </g>
+
+          <!-- chili flakes -->
+          <g fill="#b33418">
+            <rect x="262" y="250" width="6" height="3" rx="1.4" transform="rotate(24 265 251.5)"/>
+            <rect x="330" y="270" width="6" height="3" rx="1.4" transform="rotate(-32 333 271.5)"/>
+            <rect x="398" y="270" width="5" height="2.6" rx="1.3" transform="rotate(70 400.5 271.3)"/>
+            <rect x="222" y="292" width="5" height="2.6" rx="1.3" transform="rotate(-14 224.5 293.3)"/>
+            <rect x="368" y="240" width="5" height="2.6" rx="1.3" transform="rotate(48 370.5 241.3)"/>
+          </g>
+
+          <!-- surface glint -->
+          <ellipse class="broth-glint" cx="238" cy="240" rx="60" ry="14" fill="url(#brothShine)"/>
+        </g>
+
+        <!-- rim highlight -->
+        <path class="shimmer" d="M118 252 A 182 60 0 0 1 482 252"
+              fill="none" stroke="rgba(255,205,150,.65)" stroke-width="3" stroke-linecap="round"/>
+        <path d="M136 246 A 165 52 0 0 1 464 246"
+              fill="none" stroke="rgba(255,235,200,.22)" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>
+
+      <canvas id="steam"></canvas>
+    </div>
+  </div>
+
+  <div id="vignette"></div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var mqReduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+  var reduced = mqReduce.matches;
+
+  var canvas = document.getElementById('steam');
+  var ctx = canvas.getContext('2d');
+  var tilt = document.getElementById('tilt');
+  var mouseLight = document.getElementById('mouseLight');
+  var scene = document.getElementById('scene');
+
+  var W = 0, H = 0, dpr = 1;
+
+  /* ---------------- steam particles ---------------- */
+  var parts = [];
+  var spawnTimer = 0;
+
+  function resize() {
+    var r = canvas.getBoundingClientRect();
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = r.width; H = r.height;
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (reduced) drawStaticSteam();
+  }
+
+  function spawn() {
+    // broth surface sits around y = 0.45 of canvas (canvas extends 30% above bowl)
+    var bx = W * (0.38 + Math.random() * 0.24);
+    var by = H * (0.455 + Math.random() * 0.05);
+    parts.push({
+      x0: bx,
+      y0: by,
+      x: bx,
+      y: by,
+      age: 0,
+      life: 3.2 + Math.random() * 2.6,
+      rise: H * (0.26 + Math.random() * 0.12),
+      drift: (Math.random() - 0.5) * W * 0.08,
+      r0: W * 0.018,
+      grow: W * (0.035 + Math.random() * 0.03),
+      phase: Math.random() * Math.PI * 2,
+      freq: 0.7 + Math.random() * 0.9,
+      amp: W * (0.012 + Math.random() * 0.014)
+    });
+  }
+
+  function drawPuff(x, y, r, a) {
+    var g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, 'rgba(255,236,214,' + a + ')');
+    g.addColorStop(0.55, 'rgba(255,230,205,' + (a * 0.45) + ')');
+    g.addColorStop(1, 'rgba(255,225,200,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function stepParts(dt, t, mx, my, active) {
+    spawnTimer -= dt;
+    var target = Math.max(14, Math.min(34, Math.round(W / 22)));
+    if (spawnTimer <= 0 && parts.length < target) { spawn(); spawnTimer = 0.14 + Math.random() * 0.12; }
+
+    for (var i = parts.length - 1; i >= 0; i--) {
+      var p = parts[i];
+      p.age += dt;
+      if (p.age >= p.life) { parts.splice(i, 1); continue; }
+
+      var L = p.age / p.life;
+      var ease = 1 - (1 - L) * (1 - L);
+      p.x = p.x0 + Math.sin(t * p.freq + p.phase) * p.amp * (0.4 + L) + p.drift * ease;
+      p.y = p.y0 - p.rise * ease;
+
+      // gentle repulsion from the cursor
+      if (active) {
+        var dx = p.x - mx, dy = p.y - my;
+        var d2 = dx * dx + dy * dy;
+        var R = W * 0.2;
+        if (d2 < R * R && d2 > 0.01) {
+          var d = Math.sqrt(d2);
+          var f = (1 - d / R) * W * 0.045 * dt;
+          p.x0 += (dx / d) * f;
+        }
+      }
+    }
+  }
+
+  function renderParts() {
+    ctx.clearRect(0, 0, W, H);
+    ctx.globalCompositeOperation = 'screen';
+    for (var i = 0; i < parts.length; i++) {
+      var p = parts[i];
+      var L = p.age / p.life;
+      var env = Math.pow(Math.sin(Math.PI * L), 0.65);
+      var a = env * 0.14;
+      if (a < 0.004) continue;
+      drawPuff(p.x, p.y, p.r0 + p.grow * L, a);
+    }
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  function drawStaticSteam() {
+    // a single soft, fixed wisp field for reduced-motion users
+    ctx.clearRect(0, 0, W, H);
+    ctx.globalCompositeOperation = 'screen';
+    for (var i = 0; i < 6; i++) {
+      var x = W * (0.42 + i * 0.045) + Math.sin(i * 2.4) * W * 0.02;
+      var y = H * (0.47 - i * 0.05);
+      drawPuff(x, y, W * (0.025 + i * 0.006), 0.05);
+    }
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  /* ---------------- parallax / mouse light ---------------- */
+  var tx = 0, ty = 0;   // target rotation
+  var cx = 0, cy = 0;   // current rotation
+  var mx = -9999, my = -9999;      // mouse in canvas coords
+  var mxScreen = 0, myScreen = 0;  // mouse in page coords
+  var last = performance.now();
+
+  function onPointer(e) {
+    mxScreen = e.clientX;
+    myScreen = e.clientY;
+    mouseLight.classList.add('on');
+    if (reduced) return;
+    tx = ((mxScreen / window.innerWidth) - 0.5) * 10;    // deg, rotateY
+    ty = -((myScreen / window.innerHeight) - 0.5) * 8;   // deg, rotateX
+    var r = canvas.getBoundingClientRect();
+    mx = e.clientX - r.left;
+    my = e.clientY - r.top;
+  }
+  function onLeave() {
+    tx = 0; ty = 0;
+    mx = -9999; my = -9999;
+    mouseLight.classList.remove('on');
+  }
+  window.addEventListener('pointermove', onPointer, { passive: true });
+  window.addEventListener('pointerdown', onPointer, { passive: true });
+  window.addEventListener('pointerleave', onLeave);
+  document.addEventListener('pointerleave', onLeave);
+
+  function frame(now) {
+    var dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    var t = now / 1000;
+
+    if (!reduced) {
+      // smooth parallax
+      cx += (tx - cx) * 0.06;
+      cy += (ty - cy) * 0.06;
+      tilt.style.transform =
+        'rotateX(' + cy.toFixed(3) + 'deg) rotateY(' + cx.toFixed(3) + 'deg)';
+
+      // warm light follows cursor with a soft lag
+      var lx = mxScreen - mouseLight.offsetWidth / 2;
+      var ly = myScreen - mouseLight.offsetHeight / 2;
+      mouseLight.style.transform = 'translate(' + lx + 'px,' + ly + 'px) translate(-50%,-50%)';
+      if (isNaN(lx)) { /* noop */ }
+
+      stepParts(dt, t, mx, my, mx > -1000);
+      renderParts();
+    }
+    requestAnimationFrame(frame);
+  }
+
+  function setReduced(v) {
+    reduced = v;
+    if (reduced) {
+      parts.length = 0;
+      tilt.style.transform = '';
+      drawStaticSteam();
+    }
+  }
+
+  if (mqReduce.addEventListener) {
+    mqReduce.addEventListener('change', function (e) { setReduced(e.matches); });
+  } else if (mqReduce.addListener) {
+    mqReduce.addListener(function (e) { setReduced(e.matches); });
+  }
+
+  window.addEventListener('resize', resize);
+  resize();
+  requestAnimationFrame(function (now) { last = now; frame(now); });
+})();
+</script>
+</body>
+</html>

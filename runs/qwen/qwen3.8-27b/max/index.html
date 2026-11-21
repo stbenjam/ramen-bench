@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ramen</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  html{overscroll-behavior:none}
+  html,body{height:100%}
+  body{
+    position:fixed;inset:0;overflow:hidden;background:#060509;
+    perspective:1200px;
+  }
+
+  /* ---------- room & atmosphere ---------- */
+  #room{
+    position:absolute;inset:0;z-index:0;
+    background:
+      radial-gradient(120% 85% at 50% 34%, #141422 0%, #0a0912 46%, #050409 100%);
+  }
+  #bokeh{position:absolute;inset:0;z-index:1;pointer-events:none}
+  #bokeh span{
+    position:absolute;border-radius:50%;filter:blur(28px);
+    background:radial-gradient(circle, rgba(255,164,74,.55), rgba(255,164,74,0) 70%);
+    animation:bfloat 11s ease-in-out infinite alternate;
+  }
+  #bokeh span:nth-child(1){left:12%;top:15%;width:130px;height:130px;opacity:.10}
+  #bokeh span:nth-child(2){left:78%;top:11%;width:175px;height:175px;opacity:.08;animation-duration:14s;animation-delay:-3s}
+  #bokeh span:nth-child(3){left:7%;top:50%;width:92px;height:92px;opacity:.07;animation-duration:9s;animation-delay:-5s}
+  #bokeh span:nth-child(4){left:85%;top:42%;width:112px;height:112px;opacity:.06;animation-duration:13s;animation-delay:-7s}
+  #bokeh span:nth-child(5){left:41%;top:7%;width:70px;height:70px;opacity:.05;animation-duration:10s;animation-delay:-2s}
+  @keyframes bfloat{from{transform:translate(0,0)}to{transform:translate(16px,-18px)}}
+
+  /* warm glow behind the bowl (positioned by JS, pulses via child) */
+  #glow{position:absolute;left:0;top:0;z-index:2;width:96vmin;height:96vmin;pointer-events:none;will-change:transform}
+  #glow i{
+    display:block;width:100%;height:100%;border-radius:50%;
+    background:radial-gradient(circle,
+      rgba(255,148,58,.20) 0%,
+      rgba(255,120,44,.10) 42%,
+      rgba(255,120,44,0) 70%);
+    filter:blur(6px);
+    animation:glowPulse 7.5s ease-in-out infinite;
+  }
+  @keyframes glowPulse{0%,100%{opacity:.85;transform:scale(1)}50%{opacity:1;transform:scale(1.04)}}
+
+  /* ---------- scene ---------- */
+  #dustC{position:absolute;inset:0;z-index:3;pointer-events:none}
+  #sceneWrap{position:absolute;inset:0;z-index:4;will-change:transform}
+  #sceneWrap svg{width:100%;height:100%;display:block}
+  #steamC{position:absolute;inset:0;z-index:5;pointer-events:none}
+
+  /* ---------- finishing layers ---------- */
+  #grain{
+    position:absolute;inset:0;z-index:6;pointer-events:none;
+    opacity:.05;mix-blend-mode:screen;filter:url(#grainF);
+  }
+  #vig{
+    position:absolute;inset:0;z-index:7;pointer-events:none;
+    background:
+      linear-gradient(180deg, rgba(0,0,0,.42) 0%, rgba(0,0,0,0) 16%),
+      radial-gradient(115% 95% at 50% 58%, rgba(0,0,0,0) 55%, rgba(0,0,0,.45) 100%);
+  }
+
+  /* ---------- svg ambient motion ---------- */
+  #brothG{transform-origin:800px 706px;transform-box:view-box;animation:simmer 6.5s ease-in-out infinite alternate}
+  @keyframes simmer{from{transform:scale(1)}to{transform:scale(1.012)}}
+  #swirl{transform-origin:800px 706px;transform-box:view-box;animation:swirl 16s ease-in-out infinite alternate}
+  @keyframes swirl{from{transform:rotate(-1.4deg)}to{transform:rotate(1.4deg)}}
+  .caustic{animation:drift 12s ease-in-out infinite alternate}
+  .caustic.c2{animation-duration:15s;animation-delay:-5s}
+  .caustic.c3{animation-duration:9.5s;animation-delay:-2s;animation-direction:alternate-reverse}
+  @keyframes drift{from{transform:translateX(-26px)}to{transform:translateX(26px)}}
+
+  @media (prefers-reduced-motion: reduce){
+    #glow i, #bokeh span, .caustic, #swirl, #brothG{animation:none !important}
+  }
+</style>
+</head>
+<body>
+
+  <div id="room"></div>
+  <div id="bokeh"><span></span><span></span><span></span><span></span><span></span></div>
+  <div id="glow"><i></i></div>
+  <canvas id="dustC"></canvas>
+
+  <div id="sceneWrap">
+    <svg id="scene" viewBox="0 0 1600 1200" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
+      <defs>
+        <linearGradient id="bowlG" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#3d4a6e"/>
+          <stop offset=".45" stop-color="#2a3354"/>
+          <stop offset=".78" stop-color="#1a2138"/>
+          <stop offset="1" stop-color="#0f1426"/>
+        </linearGradient>
+        <linearGradient id="rimG" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#5a6a94"/>
+          <stop offset=".5" stop-color="#43527c"/>
+          <stop offset="1" stop-color="#333f63"/>
+        </linearGradient>
+        <radialGradient id="brothG" cx=".46" cy=".38" r=".78">
+          <stop offset="0" stop-color="#ffd98c"/>
+          <stop offset=".38" stop-color="#f5a843"/>
+          <stop offset=".72" stop-color="#d07d24"/>
+          <stop offset="1" stop-color="#8f4f16"/>
+        </radialGradient>
+        <radialGradient id="specG" cx=".5" cy=".5" r=".5">
+          <stop offset="0" stop-color="rgba(255,252,244,.5)"/>
+          <stop offset=".45" stop-color="rgba(255,246,228,.16)"/>
+          <stop offset="1" stop-color="rgba(255,246,228,0)"/>
+        </radialGradient>
+        <linearGradient id="tableG" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#261811"/>
+          <stop offset=".5" stop-color="#160d08"/>
+          <stop offset="1" stop-color="#090505"/>
+        </linearGradient>
+        <linearGradient id="noriG" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#22301f"/>
+          <stop offset=".55" stop-color="#131b11"/>
+          <stop offset="1" stop-color="#0a0f09"/>
+        </linearGradient>
+        <radialGradient id="chashuG" cx=".42" cy=".38" r=".8">
+          <stop offset="0" stop-color="#fff7e6"/>
+          <stop offset=".65" stop-color="#f2e0b4"/>
+          <stop offset="1" stop-color="#d9bf8d"/>
+        </radialGradient>
+        <radialGradient id="cornG" cx=".38" cy=".35" r=".85">
+          <stop offset="0" stop-color="#ffe98f"/>
+          <stop offset=".55" stop-color="#f5c531"/>
+          <stop offset="1" stop-color="#d99a12"/>
+        </radialGradient>
+        <linearGradient id="beamG" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="rgba(255,190,120,.16)"/>
+          <stop offset="1" stop-color="rgba(255,190,120,0)"/>
+        </linearGradient>
+        <filter id="b3"><feGaussianBlur stdDeviation="3"/></filter>
+        <filter id="b6"><feGaussianBlur stdDeviation="6"/></filter>
+        <filter id="b10"><feGaussianBlur stdDeviation="10"/></filter>
+        <filter id="b18"><feGaussianBlur stdDeviation="18"/></filter>
+        <filter id="grainF" x="0" y="0" width="100%" height="100%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="2" stitchTiles="stitch"/>
+          <feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  .5 .5 .5 0 0"/>
+        </filter>
+        <clipPath id="brothClip"><ellipse cx="800" cy="706" rx="374" ry="118"/></clipPath>
+      </defs>
+
+      <!-- shaft of warm light -->
+      <polygon points="500,-30 1100,-30 1035,820 565,820" fill="url(#beamG)" opacity=".5" filter="url(#b10)"/>
+
+      <!-- table -->
+      <rect x="-40" y="1000" width="1680" height="240" fill="url(#tableG)"/>
+      <g stroke="rgba(255,186,120,.05)" stroke-width="2" fill="none">
+        <path d="M-40 1032 C 380 1026, 920 1038, 1640 1030"/>
+        <path d="M-40 1064 C 500 1072, 1100 1058, 1640 1068"/>
+        <path d="M-40 1102 C 420 1094, 980 1108, 1640 1100"/>
+        <path d="M-40 1148 C 520 1156, 1080 1142, 1640 1152"/>
+      </g>
+      <line x1="-40" y1="1000" x2="1640" y2="1000" stroke="rgba(255,160,80,.09)" stroke-width="2"/>
+
+      <!-- contact shadow + faint warm reflection -->
+      <ellipse cx="800" cy="1022" rx="440" ry="48" fill="#000" opacity=".62" filter="url(#b18)"/>
+      <ellipse cx="800" cy="1048" rx="300" ry="22" fill="rgba(255,140,60,.06)" filter="url(#b10)"/>
+
+      <!-- bowl body -->
+      <path d="M 370 700 C 375 845 520 1018 800 1018 C 1080 1018 1225 845 1230 700 Z" fill="url(#bowlG)"/>
+      <path d="M 402 726 C 412 838 490 948 648 988" fill="none" stroke="rgba(190,205,255,.10)" stroke-width="12" stroke-linecap="round" filter="url(#b6)"/>
+      <path d="M 1198 726 C 1190 820 1130 920 1010 972" fill="none" stroke="rgba(255,170,90,.10)" stroke-width="10" stroke-linecap="round" filter="url(#b6)"/>
+      <g fill="none" stroke="rgba(150,168,208,.13)" stroke-width="5">
+        <path d="M 430 792 C 560 872 1040 872 1170 792"/>
+        <path d="M 414 836 C 550 918 1050 918 1186 836" opacity=".7" stroke-width="4"/>
+      </g>
+      <!-- foot -->
+      <path d="M 700 1012 L 678 1044 L 922 1044 L 900 1012 Z" fill="#141a30"/>
+      <path d="M 678 1044 L 922 1044" stroke="rgba(255,180,100,.07)" stroke-width="3"/>
+
+      <!-- rim -->
+      <ellipse cx="800" cy="700" rx="430" ry="150" fill="url(#rimG)"/>
+      <path d="M 372 694 A 428 148 0 0 1 1228 694" fill="none" stroke="rgba(235,240,255,.15)" stroke-width="3"/>
+      <path d="M 372 708 A 428 148 0 0 0 1228 708" fill="none" stroke="rgba(255,190,120,.10)" stroke-width="2.5"/>
+      <!-- inner wall -->
+      <ellipse cx="800" cy="702" rx="400" ry="136" fill="#0d101d"/>
+
+      <!-- broth surface (breathes gently) -->
+      <g id="brothG">
+        <ellipse cx="800" cy="706" rx="380" ry="124" fill="url(#brothG)"/>
+        <ellipse cx="800" cy="706" rx="391" ry="131" fill="none" stroke="rgba(255,150,60,.22)" stroke-width="14" filter="url(#b10)"/>
+        <ellipse cx="800" cy="706" rx="364" ry="112" fill="none" stroke="rgba(80,36,8,.28)" stroke-width="7" filter="url(#b3)"/>
+
+        <!-- noodles (generated) -->
+        <g id="noodles" clip-path="url(#brothClip)"></g>
+
+        <!-- chili oil swirl -->
+        <g id="swirl" clip-path="url(#brothClip)" fill="none" stroke-linecap="round">
+          <path d="M 636 688 C 700 656 902 654 962 686" stroke="#d8431c" stroke-width="8" opacity=".34"/>
+          <path d="M 618 714 C 720 754 884 754 982 710" stroke="#d8431c" stroke-width="8" opacity=".34"/>
+          <path d="M 700 700 C 764 682 852 680 912 698" stroke="#c93a16" stroke-width="6" opacity=".3"/>
+          <path d="M 660 664 C 740 646 860 646 930 664" stroke="#d8431c" stroke-width="5" opacity=".22"/>
+          <g fill="#d8431c" stroke="none">
+            <circle cx="640" cy="676" r="5" opacity=".3"/>
+            <circle cx="700" cy="742" r="7" opacity=".28"/>
+            <circle cx="764" cy="664" r="4" opacity=".32"/>
+            <circle cx="822" cy="752" r="6" opacity=".26"/>
+            <circle cx="884" cy="706" r="5" opacity=".3"/>
+            <circle cx="930" cy="734" r="4" opacity=".3"/>
+            <circle cx="600" cy="706" r="4" opacity=".26"/>
+            <circle cx="742" cy="700" r="8" opacity=".24"/>
+            <circle cx="862" cy="672" r="3.5" opacity=".3"/>
+            <circle cx="956" cy="700" r="5" opacity=".28"/>
+            <circle cx="676" cy="724" r="4.5" opacity=".28"/>
+            <circle cx="806" cy="716" r="6" opacity=".26"/>
+          </g>
+        </g>
+
+        <!-- drifting light caustics -->
+        <g clip-path="url(#brothClip)">
+          <ellipse class="caustic c1" cx="650" cy="670" rx="120" ry="14" fill="rgba(255,236,196,.10)" filter="url(#b6)"/>
+          <ellipse class="caustic c2" cx="860" cy="730" rx="150" ry="16" fill="rgba(255,236,196,.07)" filter="url(#b6)"/>
+          <ellipse class="caustic c3" cx="760" cy="652" rx="90" ry="10" fill="rgba(255,236,196,.09)" filter="url(#b6)"/>
+        </g>
+
+        <!-- light pool that follows the pointer -->
+        <ellipse id="spec" cx="740" cy="674" rx="205" ry="66" fill="url(#specG)" opacity=".75"/>
+      </g>
+
+      <!-- toppings -->
+      <g clip-path="url(#brothClip)">
+        <!-- silken tofu chashu -->
+        <ellipse cx="642" cy="726" rx="140" ry="34" fill="#000" opacity=".22" filter="url(#b10)"/>
+        <g transform="rotate(-10 596 690)">
+          <ellipse cx="596" cy="690" rx="54" ry="36" fill="url(#chashuG)" stroke="#c7ab7c" stroke-width="2"/>
+          <ellipse cx="599" cy="694" rx="38" ry="23" fill="none" stroke="rgba(158,118,64,.38)" stroke-width="2"/>
+          <path d="M 574 694 C 588 684 604 698 616 688" fill="none" stroke="rgba(160,120,70,.35)" stroke-width="2.2" stroke-linecap="round"/>
+        </g>
+        <g transform="rotate(6 652 700)">
+          <ellipse cx="652" cy="700" rx="52" ry="35" fill="url(#chashuG)" stroke="#c7ab7c" stroke-width="2"/>
+          <ellipse cx="655" cy="704" rx="36" ry="22" fill="none" stroke="rgba(158,118,64,.38)" stroke-width="2"/>
+          <path d="M 630 704 C 644 694 660 708 672 698" fill="none" stroke="rgba(160,120,70,.35)" stroke-width="2.2" stroke-linecap="round"/>
+        </g>
+        <g transform="rotate(-4 618 730)">
+          <ellipse cx="618" cy="730" rx="50" ry="33" fill="url(#chashuG)" stroke="#c7ab7c" stroke-width="2"/>
+          <ellipse cx="621" cy="734" rx="34" ry="21" fill="none" stroke="rgba(158,118,64,.38)" stroke-width="2"/>
+          <path d="M 598 734 C 610 724 626 738 638 728" fill="none" stroke="rgba(160,120,70,.35)" stroke-width="2.2" stroke-linecap="round"/>
+        </g>
+        <g transform="rotate(14 676 716)">
+          <ellipse cx="676" cy="716" rx="48" ry="32" fill="url(#chashuG)" stroke="#c7ab7c" stroke-width="2"/>
+          <ellipse cx="679" cy="720" rx="32" ry="20" fill="none" stroke="rgba(158,118,64,.38)" stroke-width="2"/>
+          <path d="M 656 720 C 668 710 684 724 696 714" fill="none" stroke="rgba(160,120,70,.35)" stroke-width="2.2" stroke-linecap="round"/>
+        </g>
+
+        <!-- shiitake slices -->
+        <ellipse cx="948" cy="682" rx="42" ry="20" fill="#000" opacity=".18" filter="url(#b6)"/>
+        <g transform="rotate(-14 948 676)">
+          <ellipse cx="948" cy="676" rx="40" ry="26" fill="#6d4a29"/>
+          <ellipse cx="948" cy="671" rx="28" ry="16" fill="#462c17"/>
+          <g stroke="#d9b98c" stroke-width="2" opacity=".55">
+            <line x1="926" y1="688" x2="942" y2="670"/>
+            <line x1="938" y1="690" x2="946" y2="672"/>
+            <line x1="950" y1="691" x2="950" y2="672"/>
+            <line x1="962" y1="689" x2="956" y2="671"/>
+            <line x1="972" y1="686" x2="962" y2="670"/>
+          </g>
+        </g>
+        <ellipse cx="1006" cy="714" rx="42" ry="20" fill="#000" opacity=".18" filter="url(#b6)"/>
+        <g transform="rotate(10 1006 708)">
+          <ellipse cx="1006" cy="708" rx="40" ry="26" fill="#6d4a29"/>
+          <ellipse cx="1006" cy="703" rx="28" ry="16" fill="#462c17"/>
+          <g stroke="#d9b98c" stroke-width="2" opacity=".55">
+            <line x1="984" y1="720" x2="1000" y2="702"/>
+            <line x1="996" y1="722" x2="1004" y2="704"/>
+            <line x1="1008" y1="723" x2="1008" y2="704"/>
+            <line x1="1020" y1="721" x2="1012" y2="703"/>
+            <line x1="1030" y1="718" x2="1020" y2="702"/>
+          </g>
+        </g>
+        <ellipse cx="932" cy="730" rx="42" ry="20" fill="#000" opacity=".18" filter="url(#b6)"/>
+        <g transform="rotate(-4 932 724)">
+          <ellipse cx="932" cy="724" rx="40" ry="26" fill="#6d4a29"/>
+          <ellipse cx="932" cy="719" rx="28" ry="16" fill="#462c17"/>
+          <g stroke="#d9b98c" stroke-width="2" opacity=".55">
+            <line x1="910" y1="736" x2="926" y2="718"/>
+            <line x1="922" y1="738" x2="928" y2="720"/>
+            <line x1="934" y1="739" x2="934" y2="720"/>
+            <line x1="946" y1="737" x2="938" y2="719"/>
+            <line x1="956" y1="734" x2="946" y2="718"/>
+          </g>
+        </g>
+
+        <!-- sweet corn -->
+        <g fill="url(#cornG)">
+          <circle cx="712" cy="738" r="6.2"/>
+          <circle cx="730" cy="748" r="5.6"/>
+          <circle cx="748" cy="740" r="6.4"/>
+          <circle cx="766" cy="750" r="5.5"/>
+          <circle cx="722" cy="756" r="6"/>
+          <circle cx="742" cy="758" r="5.4"/>
+          <circle cx="700" cy="746" r="5.8"/>
+          <circle cx="782" cy="738" r="6.1"/>
+          <circle cx="756" cy="728" r="5.6"/>
+          <circle cx="774" cy="722" r="5.9"/>
+          <circle cx="690" cy="730" r="5.4"/>
+          <circle cx="738" cy="716" r="5.7"/>
+          <circle cx="762" cy="712" r="5.5"/>
+          <circle cx="708" cy="722" r="5.9"/>
+        </g>
+
+        <!-- scallion rings -->
+        <g fill="none">
+          <g transform="rotate(-24 688 662)"><ellipse cx="688" cy="662" rx="9.5" ry="5.2" stroke="#7ed14e" stroke-width="3.2"/><ellipse cx="688" cy="662" rx="4.4" ry="2.2" stroke="#57a832" stroke-width="1.4" opacity=".8"/></g>
+          <g transform="rotate(18 768 650)"><ellipse cx="768" cy="650" rx="9.5" ry="5.2" stroke="#7ed14e" stroke-width="3.2"/><ellipse cx="768" cy="650" rx="4.4" ry="2.2" stroke="#57a832" stroke-width="1.4" opacity=".8"/></g>
+          <g transform="rotate(-8 846 662)"><ellipse cx="846" cy="662" rx="9.5" ry="5.2" stroke="#8bd95a" stroke-width="3.2"/><ellipse cx="846" cy="662" rx="4.4" ry="2.2" stroke="#57a832" stroke-width="1.4" opacity=".8"/></g>
+          <g transform="rotate(30 568 714)"><ellipse cx="568" cy="714" rx="9.5" ry="5.2" stroke="#7ed14e" stroke-width="3.2"/><ellipse cx="568" cy="714" rx="4.4" ry="2.2" stroke="#57a832" stroke-width="1.4" opacity=".8"/></g>
+          <g transform="rotate(-15 716 768)"><ellipse cx="716" cy="768" rx="9.5" ry="5.2" stroke="#8bd95a" stroke-width="3.2"/><ellipse cx="716" cy="768" rx="4.4" ry="2.2" stroke="#57a832" stroke-width="1.4" opacity=".8"/></g>
+          <g transform="rotate(12 884 748)"><ellipse cx="884" cy="748" rx="9.5" ry="5.2" stroke="#7ed14e" stroke-width="3.2"/><ellipse cx="884" cy="748" rx="4.4" ry="2.2" stroke="#57a832" stroke-width="1.4" opacity=".8"/></g>
+          <g transform="rotate(-28 958 738)"><ellipse cx="958" cy="738" rx="9.5" ry="5.2" stroke="#7ed14e" stroke-width="3.2"/><ellipse cx="958" cy="738" rx="4.4" ry="2.2" stroke="#57a832" stroke-width="1.4" opacity=".8"/></g>
+          <g transform="rotate(8 626 746)"><ellipse cx="626" cy="746" rx="9.5" ry="5.2" stroke="#8bd95a" stroke-width="3.2"/><ellipse cx="626" cy="746" rx="4.4" ry="2.2" stroke="#57a832" stroke-width="1.4" opacity=".8"/></g>
+          <g transform="rotate(-20 802 714)"><ellipse cx="802" cy="714" rx="9.5" ry="5.2" stroke="#7ed14e" stroke-width="3.2"/><ellipse cx="802" cy="714" rx="4.4" ry="2.2" stroke="#57a832" stroke-width="1.4" opacity=".8"/></g>
+          <g transform="rotate(26 742 688)"><ellipse cx="742" cy="688" rx="9.5" ry="5.2" stroke="#8bd95a" stroke-width="3.2"/><ellipse cx="742" cy="688" rx="4.4" ry="2.2" stroke="#57a832" stroke-width="1.4" opacity=".8"/></g>
+          <g transform="rotate(-12 908 680)"><ellipse cx="908" cy="680" rx="9.5" ry="5.2" stroke="#7ed14e" stroke-width="3.2"/><ellipse cx="908" cy="680" rx="4.4" ry="2.2" stroke="#57a832" stroke-width="1.4" opacity=".8"/></g>
+        </g>
+
+        <!-- bean sprouts -->
+        <g fill="none" stroke="#ece0c0" stroke-width="4.2" stroke-linecap="round" opacity=".9">
+          <path d="M 818 744 C 834 732 850 728 866 718"/>
+          <path d="M 842 758 C 858 750 872 747 888 739"/>
+          <path d="M 800 756 C 812 750 824 748 836 742"/>
+        </g>
+        <g fill="#ffd87a">
+          <circle cx="866" cy="718" r="4.2"/>
+          <circle cx="888" cy="739" r="4.2"/>
+          <circle cx="836" cy="742" r="3.8"/>
+        </g>
+
+        <!-- sesame -->
+        <g fill="#f4e9cf" opacity=".85">
+          <circle cx="676" cy="676" r="2.6"/>
+          <circle cx="752" cy="704" r="3"/>
+          <circle cx="824" cy="736" r="2.6"/>
+          <circle cx="652" cy="702" r="2.8"/>
+          <circle cx="902" cy="700" r="2.4"/>
+          <circle cx="858" cy="672" r="2.6"/>
+          <circle cx="780" cy="762" r="2.8"/>
+          <circle cx="724" cy="732" r="2.4"/>
+        </g>
+      </g>
+
+      <!-- nori draped over the rim -->
+      <g transform="translate(1185 624) rotate(14)">
+        <path d="M -62 -20 C -30 -10 30 -10 62 -20 L 57 148 C 26 158 -26 158 -57 148 Z" fill="url(#noriG)" stroke="#2c3d2a" stroke-width="1.5"/>
+        <g stroke="rgba(130,160,120,.10)" stroke-width="3">
+          <line x1="-36" y1="-8" x2="-33" y2="150"/>
+          <line x1="-12" y1="-4" x2="-10" y2="156"/>
+          <line x1="14" y1="-4" x2="12" y2="156"/>
+          <line x1="38" y1="-8" x2="36" y2="148"/>
+        </g>
+        <path d="M -50 -14 C -20 -6 20 -6 50 -14" fill="none" stroke="rgba(190,210,180,.12)" stroke-width="2.5"/>
+      </g>
+
+      <!-- chopsticks resting on the rim -->
+      <g>
+        <path d="M 496 598 L 538 598 L 542 606 L 492 606 Z" fill="#333f63"/>
+        <path d="M 498 598 A 18 18 0 0 1 534 598 Z" fill="#3e4c72"/>
+        <polygon points="515.4,580.4 1037.7,497.3 1038.3,500.7 516.6,587.6" fill="#4d3b2b"/>
+        <polygon points="519.5,582.6 1045.8,507.4 1046.2,510.6 520.5,589.4" fill="#423226"/>
+        <line x1="516" y1="582" x2="1038" y2="497.5" stroke="rgba(230,190,140,.3)" stroke-width="1.2"/>
+      </g>
+    </svg>
+  </div>
+
+  <canvas id="steamC"></canvas>
+  <div id="grain"></div>
+  <div id="vig"></div>
+
+<script>
+(function(){
+'use strict';
+var $ = function(id){ return document.getElementById(id); };
+var svgNS = 'http://www.w3.org/2000/svg';
+var VBW = 1600, VBH = 1200;
+
+var sceneWrap = $('sceneWrap'), glow = $('glow'), spec = $('spec');
+var steamC = $('steamC'), dustC = $('dustC');
+var sctx = steamC.getContext('2d');
+var dctx = dustC.getContext('2d');
+
+/* ---------- layout / coordinate mapping (xMidYMax meet) ---------- */
+var W=0, H=0, S=1, OX=0, OY=0, DPR=1;
+var glowX=0, glowY=0, glowW=0, glowH=0;
+function px(x){ return OX + x*S; }
+function py(y){ return OY + y*S; }
+function layout(){
+  W = window.innerWidth; H = window.innerHeight;
+  S  = Math.min(W/VBW, H/VBH);
+  OX = (W - VBW*S)/2;
+  OY = H - VBH*S;
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  [ [steamC, sctx], [dustC, dctx] ].forEach(function(pair){
+    var c = pair[0], ctx = pair[1];
+    c.width  = Math.max(1, Math.round(W*DPR));
+    c.height = Math.max(1, Math.round(H*DPR));
+    c.style.width  = W + 'px';
+    c.style.height = H + 'px';
+    ctx.setTransform(DPR,0,0,DPR,0,0);
+  });
+  glowX = px(800); glowY = py(706);
+  glowW = glow.offsetWidth; glowH = glow.offsetHeight;
+}
+
+/* ---------- procedural noodles ---------- */
+function buildNoodles(){
+  var g = $('noodles');
+  var seed = 1337;
+  function rnd(){ seed = (seed*16807) % 2147483647; return (seed-1)/2147483646; }
+  var CX=800, CY=706, RX=372, RY=96, N=24, strands=[];
+  for(var i=0;i<N;i++){
+    var d    = (i+0.5)/N;
+    var yoff = (d*2-1)*RY;
+    var c    = Math.max(-30, Math.min(30, yoff*0.32));
+    var span = 0.55 + 0.4*(0.35+0.65*d) + (rnd()-0.5)*0.08;
+    var xL = CX - RX*span, xR = CX + RX*span;
+    var w1 = 4+rnd()*5,  f1 = 0.014+rnd()*0.012, p1 = rnd()*6.283;
+    var w2 = 1.5+rnd()*3, f2 = 0.035+rnd()*0.02,  p2 = rnd()*6.283;
+    var dstr='', steps=26;
+    for(var k=0;k<=steps;k++){
+      var x  = xL + (xR-xL)*k/steps;
+      var u  = (x-CX)/RX;
+      var y  = CY + yoff + c*Math.sqrt(Math.max(0,1-u*u))
+               + w1*Math.sin(x*f1+p1) + w2*Math.sin(x*f2+p2);
+      dstr += (k?' L':'M') + x.toFixed(1) + ' ' + y.toFixed(1);
+    }
+    strands.push({ d:dstr, w:9+rnd()*4, depth:d });
+  }
+  function shade(depth){
+    var l = 52 + depth*8;
+    var h = 41 + (rnd()-0.5)*7;
+    var s = 70 + (rnd()-0.5)*10;
+    return 'hsl(' + h.toFixed(0) + ', ' + s.toFixed(0) + '%, ' + l.toFixed(0) + '%)';
+  }
+  strands.forEach(function(st){
+    var under = document.createElementNS(svgNS,'path');
+    under.setAttribute('d', st.d);
+    under.setAttribute('fill','none');
+    under.setAttribute('stroke','hsl(31, 52%, 30%)');
+    under.setAttribute('stroke-width', (st.w+4.5).toFixed(1));
+    under.setAttribute('stroke-linecap','round');
+    under.setAttribute('stroke-linejoin','round');
+    under.setAttribute('opacity','0.5');
+    g.appendChild(under);
+    var main = document.createElementNS(svgNS,'path');
+    main.setAttribute('d', st.d);
+    main.setAttribute('fill','none');
+    main.setAttribute('stroke', shade(st.depth));
+    main.setAttribute('stroke-width', st.w.toFixed(1));
+    main.setAttribute('stroke-linecap','round');
+    main.setAttribute('stroke-linejoin','round');
+    g.appendChild(main);
+  });
+  for(var j=0;j<5;j++){
+    var s2 = strands[(rnd()*N)|0];
+    var hl = document.createElementNS(svgNS,'path');
+    hl.setAttribute('d', s2.d);
+    hl.setAttribute('fill','none');
+    hl.setAttribute('stroke','#ffe7ae');
+    hl.setAttribute('stroke-width','2.4');
+    hl.setAttribute('stroke-linecap','round');
+    hl.setAttribute('stroke-linejoin','round');
+    hl.setAttribute('opacity','0.45');
+    hl.setAttribute('transform','translate(0 -2.2)');
+    g.appendChild(hl);
+  }
+}
+
+/* ---------- steam ---------- */
+var PLUMES = [ {dx:-150, n:24}, {dx:0, n:30}, {dx:155, n:24} ];
+var parts = [];
+function makeP(pl, pre){
+  var p = { pl:pl };
+  p.vy   = 75 + Math.random()*55;
+  p.life = 3.4 + Math.random()*2.8;
+  p.age  = pre ? Math.random()*p.life : 0;
+  p.x0   = 800 + pl.dx + (Math.random()-0.5)*150;
+  p.y0   = 676 - Math.random()*26;
+  p.x    = p.x0 + (Math.random()-0.5)*40;
+  p.y    = p.y0 - p.age*p.vy;
+  p.r0   = 13 + Math.random()*12;
+  p.r1   = 55 + Math.random()*55;
+  p.a    = 0.05 + Math.random()*0.06;
+  p.ph   = Math.random()*6.283;
+  p.swf  = 0.45 + Math.random()*0.5;
+  return p;
+}
+for(var pi=0; pi<PLUMES.length; pi++)
+  for(var qi=0; qi<PLUMES[pi].n; qi++) parts.push(makeP(PLUMES[pi], true));
+
+/* ---------- dust motes ---------- */
+var motes = [];
+function makeMote(init){
+  return {
+    x: Math.random()*Math.max(1,W), y: init ? Math.random()*Math.max(1,H) : H+10,
+    r: 0.6+Math.random()*1.9,
+    a: 0.04+Math.random()*0.11,
+    vy: 2.5+Math.random()*6,
+    vx: (Math.random()-0.5)*5,
+    ph: Math.random()*6.283,
+    tw: 0.4+Math.random()*1.2
+  };
+}
+for(var mi=0; mi<46; mi++) motes.push(makeMote(true));
+
+/* ---------- drawing ---------- */
+function drawSteam(wind){
+  sctx.clearRect(0,0,W,H);
+  var gx = px(800), gy = py(700), gr = 320*S;
+  var g  = sctx.createRadialGradient(gx,gy,0,gx,gy,gr);
+  g.addColorStop(0,'rgba(255,158,66,0.10)');
+  g.addColorStop(1,'rgba(255,158,66,0)');
+  sctx.fillStyle = g;
+  sctx.fillRect(gx-gr, gy-gr, gr*2, gr*2);
+  for(var i=0;i<parts.length;i++){
+    var p = parts[i], k = p.age/p.life;
+    var e = k<0.5 ? 2*k*k : 1 - Math.pow(-2*k+2,2)/2;
+    var r = (p.r0 + (p.r1-p.r0)*e) * S;
+    var a = Math.sin(Math.PI*k) * p.a;
+    if(r<1 || a<0.004) continue;
+    var sx = px(p.x), sy = py(p.y);
+    var g2 = sctx.createRadialGradient(sx,sy,0,sx,sy,r);
+    g2.addColorStop(0,   'rgba(255,247,236,' + a.toFixed(3) + ')');
+    g2.addColorStop(0.55,'rgba(255,244,230,' + (a*0.45).toFixed(3) + ')');
+    g2.addColorStop(1,   'rgba(255,244,230,0)');
+    sctx.fillStyle = g2;
+    sctx.beginPath(); sctx.arc(sx,sy,r,0,6.2832); sctx.fill();
+  }
+}
+function drawDust(t){
+  dctx.clearRect(0,0,W,H);
+  var ox = -mx*7, oy = -my*5;
+  for(var i=0;i<motes.length;i++){
+    var m  = motes[i];
+    var a  = m.a * (0.65 + 0.35*Math.sin(t*m.tw + m.ph));
+    var r  = m.r*3;
+    var x  = m.x + ox, y = m.y + oy;
+    if(x<-20 || x>W+20 || y<-20 || y>H+20) continue;
+    var g = dctx.createRadialGradient(x,y,0,x,y,r);
+    g.addColorStop(0, 'rgba(255,206,152,' + a.toFixed(3) + ')');
+    g.addColorStop(1, 'rgba(255,206,152,0)');
+    dctx.fillStyle = g;
+    dctx.beginPath(); dctx.arc(x,y,r,0,6.2832); dctx.fill();
+  }
+}
+function update(dt, t, wind){
+  for(var i=0;i<parts.length;i++){
+    var p = parts[i];
+    p.age += dt;
+    if(p.age >= p.life){ Object.assign(p, makeP(p.pl, false)); continue; }
+    p.x += (Math.sin(t*p.swf + p.ph)*24 + Math.sin(t*0.31 + p.ph*1.7)*10 + wind*26) * dt;
+    p.y -= p.vy * dt;
+  }
+  for(var j=0;j<motes.length;j++){
+    var m = motes[j];
+    m.y -= m.vy * dt;
+    m.x += (Math.sin(t*0.3 + m.ph)*5 + m.vx) * dt;
+    if(m.y < -12) Object.assign(m, makeMote(false));
+  }
+}
+
+/* ---------- pointer / parallax ---------- */
+var tx=0, ty=0, mx=0, my=0, lastMove=-10;
+function onMove(e){
+  tx = (e.clientX/Math.max(1,W))*2 - 1;
+  ty = (e.clientY/Math.max(1,H))*2 - 1;
+  lastMove = performance.now()/1000;
+}
+function applyTransforms(){
+  sceneWrap.style.transform =
+    'translate3d(' + (-mx*16).toFixed(2) + 'px,' + (-my*10).toFixed(2) + 'px,0)' +
+    ' rotateY(' + (mx*2.3).toFixed(2) + 'deg)' +
+    ' rotateX(' + (-my*1.7).toFixed(2) + 'deg)';
+  glow.style.transform =
+    'translate3d(' + (glowX - glowW/2 + mx*26).toFixed(2) + 'px,' +
+    (glowY - glowH/2 + my*16).toFixed(2) + 'px,0)';
+  spec.setAttribute('cx', (800 + mx*150).toFixed(1));
+  spec.setAttribute('cy', (700 + my*52 - 6).toFixed(1));
+}
+
+/* ---------- main loop ---------- */
+var running=false, raf=0, last=0;
+function frame(ts){
+  if(!running) return;
+  var t  = ts/1000;
+  var dt = Math.min(0.05, (ts-last)/1000 || 0.016);
+  last   = ts;
+  if(t - lastMove > 2.2){ /* idle: slow ambient drift */
+    tx += (Math.sin(t*0.10)*0.30 - tx)*0.03;
+    ty += (Math.sin(t*0.073+1.7)*0.20 - ty)*0.03;
+  }
+  mx += (tx-mx)*0.055;
+  my += (ty-my)*0.055;
+  applyTransforms();
+  update(dt, t, mx);
+  drawDust(t);
+  drawSteam(mx);
+  raf = requestAnimationFrame(frame);
+}
+function start(){
+  if(running) return;
+  running = true;
+  last = performance.now();
+  window.addEventListener('pointermove', onMove, {passive:true});
+  window.addEventListener('pointerdown', onMove, {passive:true});
+  raf = requestAnimationFrame(frame);
+}
+function stop(){
+  running = false;
+  cancelAnimationFrame(raf);
+  window.removeEventListener('pointermove', onMove);
+  window.removeEventListener('pointerdown', onMove);
+}
+function staticFrame(){
+  mx = 0; my = 0; tx = 0; ty = 0;
+  applyTransforms();
+  drawDust(0);
+  drawSteam(0);
+  spec.setAttribute('cx','740');
+  spec.setAttribute('cy','674');
+}
+
+/* ---------- init ---------- */
+layout();
+buildNoodles();
+var mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+function onMedia(){
+  if(mq.matches){ stop(); staticFrame(); }
+  else { start(); }
+}
+if (mq.addEventListener) mq.addEventListener('change', onMedia);
+else if (mq.addListener) mq.addListener(onMedia);
+
+window.addEventListener('resize', function(){
+  layout();
+  if(mq.matches) staticFrame();
+});
+
+if (mq.matches) staticFrame();
+else start();
+})();
+</script>
+</body>
+</html>

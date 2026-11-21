@@ -48,6 +48,8 @@ CURRENT_PROMPT = (ROOT / "PROMPT.md").read_text().strip()
 BENCHMARK_PROMPTS = (CURRENT_PROMPT, PROMPT)
 
 DISPLAY_NAMES = {
+    "qwen3.8-27b": "Qwen3.8 27B",
+    "kimi-k3.1-pro": "Kimi K3.1 Pro",
     "inkling-2-mini": "Inkling 2 Mini",
     "gemini-4-neon": "Gemini 4 Neon",
     "gpt-6.2-sol": "GPT 6.2 Sol",
@@ -74,6 +76,8 @@ VENDOR_DISPLAY_NAMES = {
     "z.ai": "Z.ai",
     "google": "Google",
     "thinkingmachines": "Thinking Machines",
+    "qwen": "Qwen",
+    "moonshotai": "Moonshot AI",
 }
 EFFORT_NAMES = {
     "minimal": "Minimal",

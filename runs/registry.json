@@ -134,7 +134,19 @@
     "thinkingmachines/inkling-2-mini/high/run.json",
     "thinkingmachines/inkling-2-mini/medium/run.json",
     "thinkingmachines/inkling-2-mini/low/run.json",
-    "thinkingmachines/inkling-2-mini/minimal/run.json"
+    "thinkingmachines/inkling-2-mini/minimal/run.json",
+    "moonshotai/kimi-k3.1-pro/max/run.json",
+    "moonshotai/kimi-k3.1-pro/xhigh/run.json",
+    "moonshotai/kimi-k3.1-pro/high/run.json",
+    "moonshotai/kimi-k3.1-pro/medium/run.json",
+    "moonshotai/kimi-k3.1-pro/low/run.json",
+    "moonshotai/kimi-k3.1-pro/minimal/run.json",
+    "qwen/qwen3.8-27b/max/run.json",
+    "qwen/qwen3.8-27b/xhigh/run.json",
+    "qwen/qwen3.8-27b/high/run.json",
+    "qwen/qwen3.8-27b/medium/run.json",
+    "qwen/qwen3.8-27b/low/run.json",
+    "qwen/qwen3.8-27b/minimal/run.json"
   ],
   "modelAddedAt": {
     "anthropic/sonnet-5.5": "2026-09-28T16:30:18-04:00",
@@ -166,7 +178,9 @@
     "openai/gpt-6.2-astra": "2026-11-17T19:11:42.019836Z",
     "openai/gpt-6.2-sol": "2026-11-17T19:11:42.019914Z",
     "google/gemini-4-neon": "2026-11-18T23:53:48.776817Z",
-    "thinkingmachines/inkling-2-mini": "2026-11-21T11:35:51.041954Z"
+    "thinkingmachines/inkling-2-mini": "2026-11-21T11:35:51.041954Z",
+    "moonshotai/kimi-k3.1-pro": "2026-11-21T17:02:02.630552Z",
+    "qwen/qwen3.8-27b": "2026-11-21T17:02:02.630664Z"
   },
   "warnings": {
     "google/gemini-4-carbon/high": "This ramen has been reported to freeze or crash some browsers."

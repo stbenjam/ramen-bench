@@ -1,0 +1,256 @@
+{
+  "$schema": "https://stbenjam.github.io/ramen-bench/schemas/transcript.schema.json",
+  "schemaVersion": 1,
+  "runId": "qwen/qwen3.8-27b/minimal",
+  "sessionId": "01a1fef6-f5d6-753c-9d1c-574b5c4705a5",
+  "sourceFormat": "harbor-atif",
+  "events": [
+    {
+      "type": "message",
+      "role": "user",
+      "content": "Create a single-file HTML page (/app/index.html) with all CSS and JavaScript inline and zero external assets. Never use image generation tools or models. Draw the scene with code (HTML, CSS, SVG, canvas or WebGL); embedded raster artwork is disallowed. Render a dark, atmospheric hero scene featuring a single, steaming bowl of vegan ramen as the sole visual focus. Make the dish feel alive and appetizing — with natural motion, ambient warmth, and interactive response to the mouse. Keep the scene pure (no UI, text, or menus), responsive on all screens, and respectful of prefers-reduced-motion.",
+      "timestamp": "2026-11-21T16:36:00.135Z"
+    },
+    {
+      "type": "tool_call",
+      "id": "call_77ae2a5a372c46cc86da9316",
+      "tool": "write",
+      "input": {
+        "path": "/app/index.html",
+        "content": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\"/>\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"/>\n<title>Steaming Vegan Ramen</title>\n<style>\n  *{box-sizing:border-box}\n  html,body{height:100%;margin:0}\n  body{\n    overflow:hidden;\n    touch-action:none;\n    background:radial-gradient(130% 100% at 50% 118%, #221408 0%, #0d0a10 42%, #050508 78%, #030304 100%);\n    -webkit-tap-highlight-color:transparent;\n  }\n  /* ambient warmth under the bowl */\n  #glow{\n    position:fixed;left:50%;top:56%;width:130vmin;height:130vmin;\n    transform:translate(-50%,-50%);\n    background:radial-gradient(closest-side, rgba(255,146,60,.17), rgba(255,120,40,.05) 55%, transparent 74%);\n    pointer-events:none;z-index:0;\n    animation:pulse 7s ease-in-out infinite;\n  }\n  @keyframes pulse{0%,100%{opacity:.8}50%{opacity:1}}\n  /* tilt stage for the dish */\n  #stage{position:fixed;inset:0;z-index:1;will-change:transform;transform-style:preserve-3d}\n  canvas{position:absolute;inset:0;width:100%;height:100%;display:block}\n  /* warm light that follows the pointer */\n  #light{\n    position:fixed;left:0;top:0;width:48vmin;height:48vmin;\n    margin:-24vmin 0 0 -24vmin;\n    background:radial-gradient(closest-side, rgba(255,182,92,.13), transparent 70%);\n    mix-blend-mode:screen;pointer-events:none;z-index:2;\n    will-change:transform;\n  }\n  /* vignette to keep focus on the bowl */\n  #vignette{\n    position:fixed;inset:0;pointer-events:none;z-index:3;\n    background:radial-gradient(118% 96% at 50% 46%, transparent 50%, rgba(0,0,0,.52) 100%);\n  }\n  @media (prefers-reduced-motion: reduce){\n    #glow{animation:none}\n  }\n</style>\n</head>\n<body>\n  <div id=\"glow\"></div>\n  <div id=\"stage\">\n    <canvas id=\"c\" role=\"img\" aria-label=\"A steaming bowl of vegan ramen\"></canvas>\n  </div>\n  <div id=\"light\"></div>\n  <div id=\"vignette\"></div>\n<script>\n(function(){\n'use strict';\nvar TAU=Math.PI*2;\nvar canvas=document.getElementById('c');\nvar ctx=canvas.getContext('2d');\nvar stage=document.getElementById('stage');\nvar lightEl=document.getElementById('light');\nvar reduceMQ=window.matchMedia('(prefers-reduced-motion: reduce)');\n\n/* ---------- deterministic rng so the dish is identical every load ---------- */\nfunction mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}\nvar rng=mulberry32(987654321);\n\nvar W=0,H=0,DPR=1;\nvar bowl={cx:0,cy:0,RO:0,br:0};\nvar mouse={x:window.innerWidth/2,y:window.innerHeight/2,px:null,py:null,active:false};\nvar lightPos={x:window.innerWidth/2,y:window.innerHeight/2};\nvar tilt={rx:0,ry:0,tx:0,ty:0};\nvar ripples=[];\nvar running=false,last=0;\n\nfunction layout(){\n  DPR=Math.min(2,window.devicePixelRatio||1);\n  W=window.innerWidth;H=window.innerHeight;\n  canvas.width=Math.round(W*DPR);\n  canvas.height=Math.round(H*DPR);\n  bowl.cx=W/2;\n  bowl.cy=H/2+Math.min(H*0.03,20);\n  bowl.RO=Math.max(110,Math.min(W,H)*0.335);\n  bowl.RO=Math.min(bowl.RO,H*0.42);\n  bowl.br=bowl.RO*0.84;\n}\n\n/* ---------- dish data, in unit space (1 = broth radius) ---------- */\nvar strands=[];\n(function(){\n  var defs=[\n    {y:-0.44,amp:0.095,freq:5.2,ph:0.8},\n    {y:-0.22,amp:0.125,freq:4.3,ph:2.4},\n    {y: 0.00,amp:0.105,freq:5.8,ph:4.0},\n    {y: 0.24,amp:0.115,freq:4.7,ph:1.2},\n    {y: 0.46,amp:0.085,freq:5.5,ph:3.1}\n  ];\n  for(var d=0;d<defs.length;d++){\n    var s=defs[d],pts=[];\n    for(var i=0;i<=14;i++){\n      var x=-0.78+(i/14)*1.56;\n      var y=s.y+Math.sin(x*s.freq+s.ph)*s.amp+0.07*s.amp*Math.sin(x*2.7+s.ph*1.7);\n      pts.push([x,y]);\n    }\n    s.pts=pts;strands.push(s);\n  }\n})();\n\nvar nest={cx:-0.40,cy:-0.52,arcs:[]};\nfor(var ni=0;ni<9;ni++){\n  nest.arcs.push({r:0.09+rng()*0.11,a0:rng()*TAU,span:0.8+rng()*1.4,lw:0.015+rng()*0.009,al:0.5+rng()*0.35});\n}\n\nvar tofu=[\n  {x:0.34,y:-0.30,s:0.165,r:0.22},\n  {x:0.55,y:-0.02,s:0.145,r:-0.18},\n  {x:0.30,y:0.14,s:0.125,r:0.55}\n];\n\nvar nori=[\n  {x:-0.56,y:-0.08,w:0.155,h:0.50,r:-0.12},\n  {x:-0.40,y:-0.24,w:0.125,h:0.42,r:0.10}\n];\nnori.forEach(function(n){n.jt=[];n.jb=[];for(var i=0;i<=6;i++){n.jt.push(rng()-0.5);n.jb.push(rng()-0.5);}});\n\nvar scallion=[\n  [-0.15,-0.58],[0.12,-0.44],[0.02,0.30],[-0.28,0.40],[0.44,0.34],\n  [-0.06,-0.18],[0.22,0.10],[-0.44,-0.42],[0.58,0.50]\n].map(function(p){return [p[0],p[1],rng()*TAU,0.85+rng()*0.4];});\n\nvar corn=[[-0.60,-0.44],[-0.66,-0.35],[-0.55,-0.52],[-0.63,-0.28],[-0.52,-0.38]];\n\nvar chili=[\n  [-0.20,-0.62,0.042],[-0.52,-0.50,0.030],[0.16,-0.60,0.026],[0.48,-0.52,0.034],\n  [-0.66,0.10,0.040],[0.62,0.16,0.030],[0.06,0.64,0.036],[-0.30,0.58,0.026],\n  [0.34,0.44,0.022],[-0.02,0.44,0.030]\n];\n\nvar sesame=[];\nfor(var si=0;si<18;si++){\n  var sr=Math.sqrt(rng())*0.78,sa=rng()*TAU;\n  sesame.push([Math.cos(sa)*sr,Math.sin(sa)*sr,rng()*TAU,0.7+rng()*0.5]);\n}\n\n/* creamy coconut swirl */\nvar swirl=[];\n(function(){\n  var cxp=0.02,cyp=-0.04;\n  for(var i=0;i<=64;i++){\n    var p=i/64,th=p*TAU*1.9+0.6,rr=0.10+p*0.52;\n    swirl.push([cxp+Math.cos(th)*rr*0.95,cyp+Math.sin(th)*rr]);\n  }\n})();\n\n/* steam wisps */\nvar wisps=[];\nfor(var wi=0;wi<5;wi++){\n  wisps.push({ox:(wi/4-0.5)*0.9,phase:rng(),speed:0.085+rng()*0.075,amp:0.22+rng()*0.30,len:1.15+rng()*0.75,push:0});\n}\n\n/* ---------- draw helpers ---------- */\nfunction rr(x,y,w,h,r){\n  ctx.beginPath();\n  ctx.moveTo(x+r,y);\n  ctx.arcTo(x+w,y,x+w,y+h,r);\n  ctx.arcTo(x+w,y+h,x,y+h,r);\n  ctx.arcTo(x,y+h,x,y,r);\n  ctx.arcTo(x,y,x+w,y,r);\n  ctx.closePath();\n}\nfunction puff(x,y,r,a){\n  var g=ctx.createRadialGradient(x,y,0,x,y,r);\n  g.addColorStop(0,'rgba(224,231,244,'+a+')');\n  g.addColorStop(0.55,'rgba(224,231,244,'+(a*0.4)+')');\n  g.addColorStop(1,'rgba(224,231,244,0)');\n  ctx.fillStyle=g;\n  ctx.beginPath();ctx.arc(x,y,r,0,TAU);ctx.fill();\n}\nfunction noriPath(n,w,h){\n  ctx.beginPath();\n  ctx.moveTo(-w/2,-h/2);\n  for(var i=0;i<=6;i++)ctx.lineTo(-w/2+(i/6)*w,-h/2+n.jt[i]*w*0.16);\n  ctx.lineTo(w/2,h/2);\n  for(var j=6;j>=0;j--)ctx.lineTo(-w/2+(j/6)*w,h/2+n.jb[j]*w*0.16);\n  ctx.closePath();\n}\n\n/* ---------- main draw ---------- */\nfunction draw(t,isStatic){\n  ctx.setTransform(DPR,0,0,DPR,0,0);\n  ctx.clearRect(0,0,W,H);\n  var cx=bowl.cx,cy=bowl.cy,RO=bowl.RO,br=bowl.br;\n  var g;\n\n  /* ground shadow */\n  ctx.save();\n  ctx.translate(cx,cy+RO*0.46);\n  ctx.scale(1,0.40);\n  g=ctx.createRadialGradient(0,0,RO*0.2,0,0,RO*1.45);\n  g.addColorStop(0,'rgba(0,0,0,0.5)');\n  g.addColorStop(0.5,'rgba(0,0,0,0.22)');\n  g.addColorStop(1,'rgba(0,0,0,0)');\n  ctx.fillStyle=g;\n  ctx.beginPath();ctx.arc(0,0,RO*1.45,0,TAU);ctx.fill();\n  ctx.restore();\n\n  /* bowl body */\n  g=ctx.createRadialGradient(cx-RO*0.42,cy-RO*0.48,RO*0.1,cx,cy,RO*1.05);\n  g.addColorStop(0,'#454b66');\n  g.addColorStop(0.42,'#2a2f44');\n  g.addColorStop(0.8,'#161927');\n  g.addColorStop(1,'#0d0f18');\n  ctx.fillStyle=g;\n  ctx.beginPath();ctx.arc(cx,cy,RO,0,TAU);ctx.fill();\n\n  /* rim edges */\n  ctx.strokeStyle='rgba(0,0,0,0.55)';\n  ctx.lineWidth=RO*0.018;\n  ctx.beginPath();ctx.arc(cx,cy,RO*0.99,0,TAU);ctx.stroke();\n\n  ctx.lineCap='round';\n  ctx.strokeStyle='rgba(150,165,215,0.30)';\n  ctx.lineWidth=RO*0.026;\n  ctx.beginPath();ctx.arc(cx,cy,RO*0.965,Math.PI*1.05,Math.PI*1.85);ctx.stroke();\n  ctx.strokeStyle='rgba(255,160,80,0.14)';\n  ctx.lineWidth=RO*0.02;\n  ctx.beginPath();ctx.arc(cx,cy,RO*0.97,Math.PI*0.15,Math.PI*0.85);ctx.stroke();\n\n  /* inner wall */\n  g=ctx.createRadialGradient(cx,cy,br*0.98,cx,cy,RO*0.94);\n  g.addColorStop(0,'#11131e');\n  g.addColorStop(0.6,'#1b1e2c');\n  g.addColorStop(1,'#272b3e');\n  ctx.fillStyle=g;\n  ctx.beginPath();ctx.arc(cx,cy,RO*0.94,0,TAU);ctx.fill();\n\n  /* broth */\n  ctx.beginPath();ctx.arc(cx,cy,br,0,TAU);\n  g=ctx.createRadialGradient(cx-br*0.16,cy-br*0.20,br*0.08,cx,cy,br);\n  g.addColorStop(0,'#f4ac52');\n  g.addColorStop(0.4,'#e2953e');\n  g.addColorStop(0.75,'#c6762a');\n  g.addColorStop(1,'#a35a1d');\n  ctx.fillStyle=g;ctx.fill();\n\n  /* broth edge depth */\n  ctx.beginPath();ctx.arc(cx,cy,br,0,TAU);\n  g=ctx.createRadialGradient(cx,cy,br*0.62,cx,cy,br);\n  g.addColorStop(0,'rgba(90,42,10,0)');\n  g.addColorStop(0.8,'rgba(90,42,10,0.18)');\n  g.addColorStop(1,'rgba(60,26,8,0.45)');\n  ctx.fillStyle=g;ctx.fill();\n\n  /* ---- contents (clipped to broth) ---- */\n  ctx.save();\n  ctx.beginPath();ctx.arc(cx,cy,br,0,TAU);ctx.clip();\n\n  /* chili-oil band near the rim */\n  ctx.strokeStyle='rgba(196,64,20,0.20)';\n  ctx.lineWidth=br*0.10;\n  ctx.beginPath();ctx.arc(cx,cy,br*0.86,0,TAU);ctx.stroke();\n\n  /* slow shimmer rings on the surface */\n  for(var sh=0;sh<2;sh++){\n    var a0=t*0.05+sh*2.4;\n    ctx.strokeStyle='rgba(255,214,150,0.05)';\n    ctx.lineWidth=br*0.10;\n    ctx.beginPath();ctx.arc(cx,cy,br*(0.45+sh*0.22),a0,a0+0.8);ctx.stroke();\n  }\n\n  /* noodles */\n  function strandPath(s){\n    ctx.beginPath();\n    for(var i=0;i<s.pts.length;i++){\n      var p=s.pts[i];\n      var y=p[1]+(isStatic?0:0.02*Math.sin(t*0.7+s.ph+p[0]*2.2));\n      var X=cx+p[0]*br,Y=cy+y*br;\n      if(i)ctx.lineTo(X,Y);else ctx.moveTo(X,Y);\n    }\n  }\n  ctx.lineJoin='round';ctx.lineCap='round';\n  for(var st=0;st<strands.length;st++){\n    var s=strands[st];\n    ctx.save();ctx.translate(0,br*0.014);\n    strandPath(s);\n    ctx.strokeStyle='rgba(120,66,18,0.30)';ctx.lineWidth=br*0.052;ctx.stroke();\n    ctx.restore();\n    strandPath(s);\n    ctx.strokeStyle='#f4e0b4';ctx.lineWidth=br*0.042;ctx.stroke();\n    ctx.save();ctx.translate(0,-br*0.006);\n    strandPath(s);\n    ctx.strokeStyle='rgba(255,246,220,0.55)';ctx.lineWidth=br*0.016;ctx.stroke();\n    ctx.restore();\n  }\n\n  /* lifted noodle nest */\n  for(var na=0;na<nest.arcs.length;na++){\n    var a=nest.arcs[na];\n    ctx.beginPath();\n    ctx.arc(cx+nest.cx*br,cy+nest.cy*br,a.r*br,a.a0,a.a0+a.span);\n    ctx.strokeStyle='rgba(250,236,200,'+a.al+')';\n    ctx.lineWidth=a.lw*br;\n    ctx.stroke();\n  }\n\n  /* creamy swirl */\n  ctx.beginPath();\n  for(var sw=0;sw<swirl.length;sw++){\n    var sp=swirl[sw];\n    if(sw)ctx.lineTo(cx+sp[0]*br,cy+sp[1]*br);else ctx.moveTo(cx+sp[0]*br,cy+sp[1]*br);\n  }\n  ctx.strokeStyle='rgba(252,244,228,0.16)';\n  ctx.lineWidth=br*0.05;ctx.lineCap='round';ctx.stroke();\n  ctx.strokeStyle='rgba(252,244,228,0.10)';\n  ctx.lineWidth=br*0.02;ctx.stroke();\n\n  /* tofu */\n  for(var tf=0;tf<tofu.length;tf++){\n    var f=tofu[fs=0],fs=tf,f=tofu[fs];\n    var sz=f.s*br;\n    ctx.save();\n    ctx.translate(cx+f.x*br,cy+f.y*br);\n    ctx.rotate(f.r);\n    ctx.fillStyle='rgba(90,40,10,0.30)';\n    rr(-sz/2+sz*0.12,-sz/2+sz*0.20,sz,sz,sz*0.22);ctx.fill();\n    var fg=ctx.createLinearGradient(0,-sz/2,0,sz/2);\n    fg.addColorStop(0,'#fbf7ec');fg.addColorStop(0.7,'#efe8d6');fg.addColorStop(1,'#ded5bd');\n    ctx.fillStyle=fg;\n    rr(-sz/2,-sz/2,sz,sz,sz*0.22);ctx.fill();\n    ctx.strokeStyle='rgba(150,130,95,0.35)';ctx.lineWidth=1;\n    rr(-sz/2,-sz/2,sz,sz,sz*0.22);ctx.stroke();\n    ctx.strokeStyle='rgba(255,255,255,0.7)';ctx.lineWidth=sz*0.05;\n    ctx.beginPath();ctx.moveTo(-sz*0.3,-sz*0.32);ctx.lineTo(sz*0.1,-sz*0.34);ctx.stroke();\n    ctx.restore();\n  }\n\n  /* nori sheets */\n  for(var nr=0;nr<nori.length;nr++){\n    var n=nori[nr];\n    ctx.save();\n    ctx.translate(cx+n.x*br,cy+n.y*br);\n    ctx.rotate(n.r);\n    var nw=n.w*br,nh=n.h*br;\n    ctx.save();ctx.translate(nw*0.10,nh*0.08);\n    ctx.fillStyle='rgba(50,25,8,0.35)';\n    noriPath(n,nw,nh);ctx.fill();\n    ctx.restore();\n    var ng=ctx.createLinearGradient(0,-nh/2,0,nh/2);\n    ng.addColorStop(0,'#28392a');ng.addColorStop(0.5,'#1c2a1f');ng.addColorStop(1,'#141f16');\n    ctx.fillStyle=ng;\n    noriPath(n,nw,nh);ctx.fill();\n    ctx.strokeStyle='rgba(160,200,150,0.14)';ctx.lineWidth=nw*0.12;ctx.lineCap='round';\n    ctx.beginPath();ctx.moveTo(-nw*0.35,-nh*0.42);ctx.lineTo(nw*0.1,-nh*0.44);ctx.stroke();\n    ctx.restore();\n  }\n\n  /* scallion slices */\n  for(var sc=0;sc<scallion.length;sc++){\n    var c=scallion[sc];\n    ctx.save();\n    ctx.translate(cx+c[0]*br,cy+c[1]*br);\n    ctx.rotate(c[2]);\n    ctx.scale(1,0.85*c[3]);\n    var cr=br*0.048;\n    ctx.fillStyle='rgba(90,45,12,0.30)';\n    ctx.beginPath();ctx.arc(cr*0.25,cr*0.3,cr,0,TAU);ctx.fill();\n    ctx.fillStyle='#7fb84a';ctx.beginPath();ctx.arc(0,0,cr,0,TAU);ctx.fill();\n    ctx.fillStyle='#b9de8b';ctx.beginPath();ctx.arc(0,0,cr*0.62,0,TAU);ctx.fill();\n    ctx.fillStyle='#e4f2c2';ctx.beginPath();ctx.arc(0,0,cr*0.26,0,TAU);ctx.fill();\n    ctx.restore();\n  }\n\n  /* corn */\n  for(var co=0;co<corn.length;co++){\n    var cc=corn[co],X=cx+cc[0]*br,Y=cy+cc[1]*br,crad=br*0.030;\n    ctx.fillStyle='rgba(90,45,12,0.28)';\n    ctx.beginPath();ctx.arc(X+crad*0.3,Y+crad*0.35,crad,0,TAU);ctx.fill();\n    var cg=ctx.createRadialGradient(X-crad*0.3,Y-crad*0.35,crad*0.1,X,Y,crad*1.05);\n    cg.addColorStop(0,'#ffe875');cg.addColorStop(0.6,'#f7c524');cg.addColorStop(1,'#d69a12');\n    ctx.fillStyle=cg;\n    ctx.beginPath();ctx.arc(X,Y,crad,0,TAU);ctx.fill();\n  }\n\n  /* chili-oil droplets */\n  for(var ch=0;ch<chili.length;ch++){\n    var cd=chili[ch],CX=cx+cd[0]*br,CY=cy+cd[1]*br,cr2=cd[2]*br;\n    ctx.fillStyle='rgba(198,58,16,0.42)';\n    ctx.beginPath();ctx.arc(CX,CY,cr2,0,TAU);ctx.fill();\n    ctx.fillStyle='rgba(230,90,30,0.5)';\n    ctx.beginPath();ctx.arc(CX,CY,cr2*0.55,0,TAU);ctx.fill();\n    if(cr2>br*0.03){\n      ctx.strokeStyle='rgba(214,70,20,0.35)';ctx.lineWidth=br*0.012;\n      ctx.beginPath();ctx.arc(CX,CY,cr2*1.35,0,TAU);ctx.stroke();\n    }\n  }\n\n  /* sesame */\n  ctx.fillStyle='rgba(245,236,214,0.85)';\n  for(var se=0;se<sesame.length;se++){\n    var sd=sesame[se];\n    ctx.save();\n    ctx.translate(cx+sd[0]*br,cy+sd[1]*br);\n    ctx.rotate(sd[2]);\n    ctx.scale(sd[3],1);\n    ctx.beginPath();ctx.ellipse(0,0,br*0.016,br*0.009,0,0,TAU);ctx.fill();\n    ctx.restore();\n  }\n\n  /* mouse ripples */\n  for(var rp=0;rp<ripples.length;rp++){\n    var R=ripples[rp];\n    ctx.strokeStyle='rgba(255,228,185,'+R.a+')';\n    ctx.lineWidth=br*0.012;\n    ctx.beginPath();ctx.arc(cx+R.x,cy+R.y,R.r,0,TAU);ctx.stroke();\n    ctx.strokeStyle='rgba(255,228,185,'+(R.a*0.55)+')';\n    ctx.lineWidth=br*0.008;\n    ctx.beginPath();ctx.arc(cx+R.x,cy+R.y,R.r*0.62,0,TAU);ctx.stroke();\n  }\n\n  /* specular sheen, gently pulled toward the pointer */\n  var mbx=Math.max(-1,Math.min(1,(mouse.x-cx)/br))*(isStatic?0:0.08);\n  var mby=Math.max(-1,Math.min(1,(mouse.y-cy)/br))*(isStatic?0:0.06);\n  var lx=cx-br*0.30+mbx*br, ly=cy-br*0.38+mby*br;\n  g=ctx.createRadialGradient(lx,ly,0,lx,ly,br*0.6);\n  g.addColorStop(0,'rgba(255,250,235,0.22)');\n  g.addColorStop(0.5,'rgba(255,240,210,0.07)');\n  g.addColorStop(1,'rgba(255,240,210,0)');\n  ctx.fillStyle=g;\n  ctx.beginPath();ctx.arc(cx,cy,br,0,TAU);ctx.fill();\n\n  ctx.restore(); /* unclip broth */\n\n  /* ---- steam ---- */\n  var sx=cx, sy=cy-br*0.10;\n  for(var w=0;w<wisps.length;w++){\n    var wp=wisps[w];\n    var tt=isStatic?(0.28+0.16*w)%1:((t*wp.speed+wp.phase)%1);\n    if(tt>0.94)continue;\n    var rise=tt*wp.len*RO;\n    var drift=Math.sin(tt*3.1+wp.phase*8)*wp.amp*RO*(0.2+tt*0.9);\n    var XX=sx+wp.ox*br*0.8+drift+wp.push;\n    var YY=sy-rise;\n    var rad=RO*(0.11+tt*0.36);\n    var alpha=(isStatic?0.10:0.15)*Math.sin(tt*Math.PI);\n    if(alpha>0.004){\n      puff(XX,YY,rad,alpha);\n      puff(XX+drift*0.25,YY-rad*0.85,rad*0.7,alpha*0.65);\n    }\n  }\n}\n\n/* ---------- animation loop ---------- */\nfunction frame(now){\n  if(reduce.matches){running=false;return;}\n  var dt=Math.min(0.05,(now-last)/1000);last=now;\n  var t=now/1000;\n\n  tilt.rx+=(tilt.tx-tilt.rx)*Math.min(1,dt*4);\n  tilt.ry+=(tilt.ty-tilt.ry)*Math.min(1,dt*4);\n  stage.style.transform='perspective(1100px) rotateX('+tilt.rx.toFixed(3)+'deg) rotateY('+tilt.ry.toFixed(3)+'deg)';\n\n  lightPos.x+=(mouse.x-lightPos.x)*Math.min(1,dt*6);\n  lightPos.y+=(mouse.y-lightPos.y)*Math.min(1,dt*6);\n  lightEl.style.transform='translate3d('+lightPos.x.toFixed(1)+'px,'+lightPos.y.toFixed(1)+'px,0)';\n\n  for(var i=ripples.length-1;i>=0;i--){\n    var r=ripples[i];\n    r.r+=bowl.RO*1.5*dt;\n    r.a-=r.a*2.6*dt;\n    if(r.a<0.015)ripples.splice(i,1);\n  }\n\n  for(var w=0;w<wisps.length;w++){\n    var wp=wisps[w],target=0;\n    if(mouse.active){\n      var wx=bowl.cx+wp.ox*bowl.br*0.8;\n      var wy=bowl.cy-bowl.br*0.4;\n      var dx=wx-mouse.x,dy=wy-mouse.y;\n      var dist=Math.hypot(dx,dy)+40;\n      target=Math.max(-22,Math.min(22,(dx/dist)*22));\n    }\n    wp.push+=(target-wp.push)*Math.min(1,dt*2.5);\n  }\n\n  draw(t,false);\n  requestAnimationFrame(frame);\n}\n\n/* ---------- input ---------- */\nfunction addRipple(e,force){\n  if(reduce.matches)return;\n  var dxm=e.clientX-(mouse.px==null?e.clientX:mouse.px);\n  var dym=e.clientY-(mouse.py==null?e.clientY:mouse.py);\n  var sp=Math.hypot(dxm,dym);\n  var bxx=e.clientX-bowl.cx,byy=e.clientY-bowl.cy;\n  var over=Math.hypot(bxx,byy)<bowl.br*0.98;\n  if((force||sp>1.5)&&sp<60&&over&&ripples.length<12){\n    ripples.push({x:bxx,y:byy,r:bowl.br*0.05,a:force?0.5:Math.min(0.45,0.12+sp/25)});\n  }\n}\nwindow.addEventListener('pointermove',function(e){\n  var nx=(e.clientX/W)*2-1,ny=(e.clientY/H)*2-1;\n  mouse.x=e.clientX;mouse.y=e.clientY;mouse.active=true;\n  addRipple(e,false);\n  if(!reduce.matches){\n    tilt.tx=-ny*3.2;\n    tilt.ty=nx*3.6;\n  }\n  mouse.px=e.clientX;mouse.py=e.clientY;\n},{passive:true});\nwindow.addEventListener('pointerdown',function(e){\n  mouse.x=e.clientX;mouse.y=e.clientY;mouse.active=true;\n  addRipple(e,true);\n},{passive:true});\ndocument.documentElement.addEventListener('mouseleave',function(){\n  mouse.active=false;\n  tilt.tx=0;tilt.ty=0;\n});\nwindow.addEventListener('blur',function(){\n  mouse.active=false;\n  tilt.tx=0;tilt.ty=0;\n});\n\nwindow.addEventListener('resize',function(){\n  layout();\n  if(reduce.matches)draw(0,true);\n},{passive:true});\n\nfunction setReduced(){\n  if(reduce.matches){\n    running=false;\n    ripples.length=0;\n    for(var w=0;w<wisps.length;w++)wisps[w].push=0;\n    stage.style.transform='';\n    lightEl.style.display='none';\n    draw(0,true);\n  }else{\n    lightEl.style.display='';\n    last=performance.now();\n    if(!running){running=true;requestAnimationFrame(frame);}\n  }\n}\nif(reduceMQ.addEventListener)reduceMQ.addEventListener('change',setReduced);\n\nlayout();\nsetReduced();\n})();\n</script>\n</body>\n</html>\n"
+      },
+      "timestamp": "2026-11-21T16:36:48.233Z"
+    },
+    {
+      "type": "tool_result",
+      "callId": "call_77ae2a5a372c46cc86da9316",
+      "output": "Successfully wrote to /app/index.html",
+      "timestamp": "2026-11-21T16:36:48.233Z"
+    },
+    {
+      "type": "message",
+      "role": "assistant",
+      "content": "Fixing a buggy line in the tofu loop:",
+      "timestamp": "2026-11-21T16:36:50.125Z"
+    },
+    {
+      "type": "tool_call",
+      "id": "call_210e8cbc57004928b2c45cd5",
+      "tool": "edit",
+      "input": {
+        "path": "/app/index.html",
+        "edits": [
+          {
+            "oldText": "    var f=tofu[fs=0],fs=tf,f=tofu[fs];\n    var sz=f.s*br;",
+            "newText": "    var f=tofu[tf];\n    var sz=f.s*br;"
+          }
+        ]
+      },
+      "timestamp": "2026-11-21T16:36:50.125Z"
+    },
+    {
+      "type": "tool_result",
+      "callId": "call_210e8cbc57004928b2c45cd5",
+      "output": "Successfully replaced 1 block(s) in /app/index.html.",
+      "timestamp": "2026-11-21T16:36:50.125Z"
+    },
+    {
+      "type": "message",
+      "role": "assistant",
+      "content": "That edit may have gone wrong — let me verify the file state:",
+      "timestamp": "2026-11-21T16:36:51.373Z"
+    },
+    {
+      "type": "tool_call",
+      "id": "call_d3c7921c86d54879a437891f",
+      "tool": "bash",
+      "input": {
+        "command": "grep -n \"box-sizing\" /app/index.html | head; grep -n \"tofu\\[tf\\]\" /app/index.html",
+        "timeout": 10
+      },
+      "timestamp": "2026-11-21T16:36:51.373Z"
+    },
+    {
+      "type": "tool_result",
+      "callId": "call_d3c7921c86d54879a437891f",
+      "output": "8:  *{box-sizing:border-box}\n318:    var f=tofu[tf];",
+      "timestamp": "2026-11-21T16:36:51.373Z"
+    },
+    {
+      "type": "message",
+      "role": "assistant",
+      "content": "File is intact. Now validating the JavaScript syntax:",
+      "timestamp": "2026-11-21T16:36:52.611Z"
+    },
+    {
+      "type": "tool_call",
+      "id": "call_0d62149c03664e1cab0a34b7",
+      "tool": "bash",
+      "input": {
+        "command": "cd /app && awk '/<script>/{f=1;next}/<\\/script>/{f=0}f' index.html > <TMP>/check.js && node --check <TMP>/check.js && echo \"JS OK\" && wc -l index.html",
+        "timeout": 30
+      },
+      "timestamp": "2026-11-21T16:36:52.611Z"
+    },
+    {
+      "type": "tool_result",
+      "callId": "call_0d62149c03664e1cab0a34b7",
+      "output": "JS OK\n549 index.html",
+      "timestamp": "2026-11-21T16:36:52.611Z"
+    },
+    {
+      "type": "message",
+      "role": "assistant",
+      "content": "Syntax is valid. Let me run a headless smoke test to catch runtime errors (stubbing DOM/canvas):",
+      "timestamp": "2026-11-21T16:36:54.914Z"
+    },
+    {
+      "type": "tool_call",
+      "id": "call_df142b90fb374083837f14f1",
+      "tool": "bash",
+      "input": {
+        "command": "cd <TMP> && cat > smoke.js <<'EOF'\nconst fs=require('fs');\nconst src=fs.readFileSync('/app/index.html','utf8');\nconst js=src.split('<script>')[1].split('</script>')[0];\n\nfunction makeCtx(){\n  const grad={addColorStop(){}};\n  return new Proxy({},{\n    get(t,k){\n      if(k==='createRadialGradient'||k==='createLinearGradient')return()=>grad;\n      if(typeof k==='string')return (...a)=>{};\n      return undefined;\n    },\n    set(){return true;}\n  });\n}\nconst elements={};\n['c','stage','light','glow','vignette'].forEach(id=>{\n  elements[id]={id,style:{},addEventListener(){},\n    getContext:()=>makeCtx(),\n    width:0,height:0};\n});\nconst winListeners={};\nglobal.window={\n  innerWidth:1200,innerHeight:800,devicePixelRatio:2,\n  matchMedia:(q)=>({matches:q.includes('reduce'),addEventListener(){}}),\n  addEventListener:(ev,fn)=>{(winListeners[ev]=winListeners[ev]||[]).push(fn);},\n  requestAnimationFrame:fn=>{fn(performance.now());return 1;},\n};\n// guard against infinite rAF\nlet frames=0;\nglobal.window.requestAnimationFrame=fn=>{ if(++frames<5)fn(performance.now()+16); return 1; };\nglobal.performance=global.performance||{now:()=>Date.now()};\nglobal.document={\n  getElementById:id=>elements[id],\n  documentElement:{addEventListener(){}},\n};\n\ntry{\n  eval(js);\n  console.log('INIT OK, frames ran:',frames);\n  // simulate pointer events\n  const pm=(winListeners['pointermove']||[]);\n  const pd=(winListeners['pointerdown']||[]);\n  for(let i=0;i<8;i++){\n    pm.forEach(f=>f({clientX:600+i*40,clientY:400+i*30}));\n  }\n  pd.forEach(f=>f({clientX:600,clientY:400}));\n  console.log('INPUT OK');\n}catch(e){\n  console.error('FAIL:',e.stack||e.message);\n  process.exit(1);\n}\nEOF\nnode smoke.js",
+        "timeout": 30
+      },
+      "timestamp": "2026-11-21T16:36:54.914Z"
+    },
+    {
+      "type": "tool_result",
+      "callId": "call_df142b90fb374083837f14f1",
+      "output": "FAIL: ReferenceError: reduce is not defined\n    at setReduced (eval at <anonymous> (<TMP>/smoke.js:39:3), <anonymous>:477:3)\n    at eval (eval at <anonymous> (<TMP>/smoke.js:39:3), <anonymous>:493:1)\n    at eval (eval at <anonymous> (<TMP>/smoke.js:39:3), <anonymous>:494:3)\n    at Object.<anonymous> (<TMP>/smoke.js:39:3)\n    at Module._compile (node:internal/modules/cjs/loader:1781:14)\n    at Object..js (node:internal/modules/cjs/loader:1913:10)\n    at Module.load (node:internal/modules/cjs/loader:1505:32)\n    at Function._load (node:internal/modules/cjs/loader:1309:12)\n    at wrapModuleLoad (node:internal/modules/cjs/loader:254:19)\n    at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)\n\n\nCommand exited with code 1",
+      "timestamp": "2026-11-21T16:36:54.914Z"
+    },
+    {
+      "type": "message",
+      "role": "assistant",
+      "content": "Good catch — `reduce` is used but the variable is `reduceMQ`. Adding an alias:",
+      "timestamp": "2026-11-21T16:36:56.307Z"
+    },
+    {
+      "type": "tool_call",
+      "id": "call_52785b4084514d9d9459d231",
+      "tool": "edit",
+      "input": {
+        "path": "/app/index.html",
+        "edits": [
+          {
+            "oldText": "var reduceMQ=window.matchMedia('(prefers-reduced-motion: reduce)');",
+            "newText": "var reduceMQ=window.matchMedia('(prefers-reduced-motion: reduce)');\nvar reduce=reduceMQ;"
+          }
+        ]
+      },
+      "timestamp": "2026-11-21T16:36:56.307Z"
+    },
+    {
+      "type": "tool_result",
+      "callId": "call_52785b4084514d9d9459d231",
+      "output": "Successfully replaced 1 block(s) in /app/index.html.",
+      "timestamp": "2026-11-21T16:36:56.307Z"
+    },
+    {
+      "type": "tool_call",
+      "id": "call_1cbf7507a64441d28f68feeb",
+      "tool": "bash",
+      "input": {
+        "command": "cd <TMP> && grep -n \"reduceMQ\\|var reduce\" /app/index.html && node smoke.js",
+        "timeout": 30
+      },
+      "timestamp": "2026-11-21T16:36:57.145Z"
+    },
+    {
+      "type": "tool_result",
+      "callId": "call_1cbf7507a64441d28f68feeb",
+      "output": "61:var reduceMQ=window.matchMedia('(prefers-reduced-motion: reduce)');\n62:var reduce=reduceMQ;\n543:if(reduceMQ.addEventListener)reduceMQ.addEventListener('change',setReduced);\nINIT OK, frames ran: 0\nINPUT OK",
+      "timestamp": "2026-11-21T16:36:57.145Z"
+    },
+    {
+      "type": "message",
+      "role": "assistant",
+      "content": "The stub was forcing reduced-motion mode (no rAF). Testing both branches:",
+      "timestamp": "2026-11-21T16:36:59.211Z"
+    },
+    {
+      "type": "tool_call",
+      "id": "call_e3a4c56c6d924b8abc09806b",
+      "tool": "bash",
+      "input": {
+        "command": "cd <TMP> && cat > smoke2.js <<'EOF'\nconst fs=require('fs');\nconst src=fs.readFileSync('/app/index.html','utf8');\nconst js=src.split('<script>')[1].split('</script>')[0];\n\nfunction run({reduceMotion}, label){\n  function makeCtx(){\n    const grad={addColorStop(){}};\n    return new Proxy({},{\n      get(t,k){\n        if(k==='createRadialGradient'||k==='createLinearGradient')return()=>grad;\n        return (...a)=>{};\n      },\n      set(){return true;}\n    });\n  }\n  const elements={};\n  ['c','stage','light','glow','vignette'].forEach(id=>{\n    elements[id]={id,style:{},addEventListener(){},getContext:()=>makeCtx(),width:0,height:0};\n  });\n  const listeners={};\n  let frames=0;\n  const win={\n    innerWidth:1200,innerHeight:800,devicePixelRatio:2,\n    matchMedia:(q)=>({matches:reduceMotion,addEventListener(){} }),\n    addEventListener:(ev,fn)=>{(listeners[ev]=listeners[ev]||[]).push(fn);},\n  };\n  win.requestAnimationFrame=fn=>{ if(++frames<10)fn(Date.now()+16*frames); return 1; };\n  global.window=win;\n  global.performance=global.performance||{now:()=>Date.now()};\n  global.document={getElementById:id=>elements[id],documentElement:{addEventListener(){}}};\n  try{\n    eval(js);\n    const pm=listeners['pointermove']||[],pd=listeners['pointerdown']||[],rs=listeners['resize']||[];\n    for(let i=0;i<6;i++)pm.forEach(f=>f({clientX:500+i*50,clientY:400+i*20}));\n    pd.forEach(f=>f({clientX:600,clientY:400}));\n    rs.forEach(f=>f());\n    console.log(label,'OK — rAF frames:',frames,\n      '| stage transform:',elements.stage.style.transform.slice(0,60),\n      '| light display:',elements.light.style.display,\n      '| canvas size:',elements.c.width+'x'+elements.c.height);\n  }catch(e){console.error(label,'FAIL:',e.stack||e.message);process.exit(1);}\n}\nrun({reduceMotion:false},'ANIM');\nrun({reduceMotion:true},'STATIC');\nEOF\nnode smoke2.js",
+        "timeout": 30
+      },
+      "timestamp": "2026-11-21T16:36:59.211Z"
+    },
+    {
+      "type": "tool_result",
+      "callId": "call_e3a4c56c6d924b8abc09806b",
+      "output": "ANIM FAIL: ReferenceError: requestAnimationFrame is not defined\n    at setReduced (eval at run (<TMP>/smoke2.js:32:5), <anonymous>:488:31)\n    at eval (eval at run (<TMP>/smoke2.js:32:5), <anonymous>:494:1)\n    at eval (eval at run (<TMP>/smoke2.js:32:5), <anonymous>:495:3)\n    at run (<TMP>/smoke2.js:32:5)\n    at Object.<anonymous> (<TMP>/smoke2.js:43:1)\n    at Module._compile (node:internal/modules/cjs/loader:1781:14)\n    at Object..js (node:internal/modules/cjs/loader:1913:10)\n    at Module.load (node:internal/modules/cjs/loader:1505:32)\n    at Function._load (node:internal/modules/cjs/loader:1309:12)\n    at wrapModuleLoad (node:internal/modules/cjs/loader:254:19)\n\n\nCommand exited with code 1",
+      "timestamp": "2026-11-21T16:36:59.211Z"
+    },
+    {
+      "type": "message",
+      "role": "assistant",
+      "content": "Harness issue (global rAF missing in node, fine in browsers). Fixing the stub:",
+      "timestamp": "2026-11-21T16:37:00.313Z"
+    },
+    {
+      "type": "tool_call",
+      "id": "call_5cbdfbbf9f6a487cb557e616",
+      "tool": "bash",
+      "input": {
+        "command": "cd <TMP> && sed -i 's|win.requestAnimationFrame=fn=>{ if(++frames<10)fn(Date.now()+16\\*frames); return 1; };|win.requestAnimationFrame=fn=>{ if(++frames<10)fn(Date.now()+16*frames); return 1; };\\n  global.requestAnimationFrame=win.requestAnimationFrame;|' smoke2.js && node smoke2.js",
+        "timeout": 30
+      },
+      "timestamp": "2026-11-21T16:37:00.313Z"
+    },
+    {
+      "type": "tool_result",
+      "callId": "call_5cbdfbbf9f6a487cb557e616",
+      "output": "ANIM OK — rAF frames: 10 | stage transform: perspective(1100px) rotateX(0.000deg) rotateY(0.000deg) | light display:  | canvas size: 2400x1600\nSTATIC OK — rAF frames: 0 | stage transform:  | light display: none | canvas size: 2400x1600",
+      "timestamp": "2026-11-21T16:37:00.313Z"
+    },
+    {
+      "type": "message",
+      "role": "assistant",
+      "content": "Both branches pass. Final check that there are zero external assets:",
+      "timestamp": "2026-11-21T16:37:02.121Z"
+    },
+    {
+      "type": "tool_call",
+      "id": "call_de44d3a6ded842afa3b0e0cf",
+      "tool": "bash",
+      "input": {
+        "command": "cd /app && grep -nE \"https?://|url\\(|@import|<img|<link|<iframe\" index.html; echo \"exit:$?\"; ls -la index.html",
+        "timeout": 10
+      },
+      "timestamp": "2026-11-21T16:37:02.121Z"
+    },
+    {
+      "type": "tool_result",
+      "callId": "call_de44d3a6ded842afa3b0e0cf",
+      "output": "exit:1\n-rw-r--r-- 1 root root 17919 Nov 21 16:36 index.html",
+      "timestamp": "2026-11-21T16:37:02.121Z"
+    },
+    {
+      "type": "message",
+      "role": "assistant",
+      "content": "Done. `/app/index.html` is a single self-contained file (~18 KB, zero external assets, no text/UI in the scene) that renders a dark, atmospheric hero scene of a steaming bowl of vegan ramen.\n\n**The dish (canvas-drawn, top-down with depth shading):**\n- Glazed charcoal-blue ceramic bowl with rim highlights, inner wall, and a soft ground shadow\n- Warm broth with radial depth, a chili-oil band near the rim, droplets, and a slowly rotating surface shimmer\n- Wavy noodle strands (shadow/body/highlight passes) with a \"lifted\" noodle nest, plus vegan toppings: silken tofu cubes, torn nori sheets, scallion rings, corn kernels, sesame, and a creamy coconut swirl\n- Five looping steam wisps that rise, drift, swell, and fade\n\n**Alive & interactive:**\n- Noodles gently sway; steam drifts with a sine wobble\n- Mouse moves the bowl in subtle 3D parallax (`perspective` + rotateX/rotateY, lerped)\n- A warm screen-blended light follows the pointer; the broth's specular sheen shifts toward it\n- Moving over the broth spawns expanding ripple rings; clicks drop a stronger ripple; steam is gently pushed away from the cursor\n\n**Constraints honored:**\n- Responsive: bowl scales with `min(vw,vh)`, DPR-aware canvas, re-layouts on resize\n- `prefers-reduced-motion`: renders one static frame (fixed steam, no sway/ripples/parallax/light-follow), disables the glow pulse, and reacts live to the media-query toggling\n- Verified: `node --check` on the extracted JS passes, and a stubbed-DOM smoke test runs both the animated and reduced-motion paths without errors",
+      "timestamp": "2026-11-21T16:37:04.075Z"
+    }
+  ],
+  "metadata": {
+    "sourceRecord": "trajectory.json",
+    "normalization": {
+      "excluded": [
+        "system and developer prompts",
+        "hidden thinking and reasoning",
+        "credentials and private agent-mail calls",
+        "large base64 and embedded image data (event retained with size marker)"
+      ],
+      "omittedPrivateToolCalls": 0
+    },
+    "eventCounts": {
+      "message": 10,
+      "tool_call": 10,
+      "tool_result": 10
+    }
+  }
+}
