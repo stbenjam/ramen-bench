@@ -583,6 +583,30 @@
     "qwen/qwen3.8-27b/minimal": {
       "reward": 1,
       "violations": []
+    },
+    "amazon/ergo-1.0/max": {
+      "reward": 1,
+      "violations": []
+    },
+    "amazon/ergo-1.0/xhigh": {
+      "reward": 1,
+      "violations": []
+    },
+    "amazon/ergo-1.0/high": {
+      "reward": 1,
+      "violations": []
+    },
+    "amazon/ergo-1.0/medium": {
+      "reward": 1,
+      "violations": []
+    },
+    "amazon/ergo-1.0/low": {
+      "reward": 1,
+      "violations": []
+    },
+    "amazon/ergo-1.0/none": {
+      "reward": 1,
+      "violations": []
     }
   }
 }

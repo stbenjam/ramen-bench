@@ -48,6 +48,7 @@ CURRENT_PROMPT = (ROOT / "PROMPT.md").read_text().strip()
 BENCHMARK_PROMPTS = (CURRENT_PROMPT, PROMPT)
 
 DISPLAY_NAMES = {
+    "ergo-1.0": "Ergo 1.0",
     "qwen3.8-27b": "Qwen3.8 27B",
     "kimi-k3.1-pro": "Kimi K3.1 Pro",
     "inkling-2-mini": "Inkling 2 Mini",
@@ -78,8 +79,10 @@ VENDOR_DISPLAY_NAMES = {
     "thinkingmachines": "Thinking Machines",
     "qwen": "Qwen",
     "moonshotai": "Moonshot AI",
+    "amazon": "Amazon",
 }
 EFFORT_NAMES = {
+    "none": "None",
     "minimal": "Minimal",
     "low": "Low",
     "medium": "Medium",
@@ -525,7 +528,8 @@ def estimated_total_only_cost(
 
 def result_stats(run_id: str, artifact: Path | None = None) -> dict[str, int]:
     data = (artifact or RUNS / run_id / "index.html").read_bytes()
-    return {"bytes": len(data), "lines": data.count(b"\n")}
+    # Count lines the way validate_registry.py does, so a missing final newline still counts.
+    return {"bytes": len(data), "lines": len(data.decode(errors="replace").splitlines())}
 
 
 def run_base(

@@ -183,6 +183,8 @@ def build_trial(trial: Path) -> tuple[dict, dict, Path]:
         else (PROVIDER_VENDORS.get(provider, provider), model_id)
     )
     effort = result["config"]["agent"]["kwargs"]["reasoning_effort"]
+    # Pi calls disabled reasoning "off"; the site calls it "none".
+    effort = {"off": "none"}.get(effort, effort)
     run_id = f"{vendor}/{MODEL_SLUGS.get(model, model)}/{effort}"
     if run_id.split("/")[1] not in DISPLAY_NAMES or effort not in EFFORT_NAMES:
         raise ValueError(f"{run_id}: add the model or effort display name first")

@@ -146,7 +146,13 @@
     "qwen/qwen3.8-27b/high/run.json",
     "qwen/qwen3.8-27b/medium/run.json",
     "qwen/qwen3.8-27b/low/run.json",
-    "qwen/qwen3.8-27b/minimal/run.json"
+    "qwen/qwen3.8-27b/minimal/run.json",
+    "amazon/ergo-1.0/max/run.json",
+    "amazon/ergo-1.0/xhigh/run.json",
+    "amazon/ergo-1.0/high/run.json",
+    "amazon/ergo-1.0/medium/run.json",
+    "amazon/ergo-1.0/low/run.json",
+    "amazon/ergo-1.0/none/run.json"
   ],
   "modelAddedAt": {
     "anthropic/sonnet-5.5": "2026-09-28T16:30:18-04:00",
@@ -180,7 +186,8 @@
     "google/gemini-4-neon": "2026-11-18T23:53:48.776817Z",
     "thinkingmachines/inkling-2-mini": "2026-11-21T11:35:51.041954Z",
     "moonshotai/kimi-k3.1-pro": "2026-11-21T17:02:02.630552Z",
-    "qwen/qwen3.8-27b": "2026-11-21T17:02:02.630664Z"
+    "qwen/qwen3.8-27b": "2026-11-21T17:02:02.630664Z",
+    "amazon/ergo-1.0": "2026-12-01T23:15:38.497735Z"
   },
   "warnings": {
     "google/gemini-4-carbon/high": "This ramen has been reported to freeze or crash some browsers."
