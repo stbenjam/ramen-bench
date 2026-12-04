@@ -500,6 +500,30 @@
       "reward": 1,
       "violations": []
     },
+    "z.ai/glm-5.4/max": {
+      "reward": 1,
+      "violations": []
+    },
+    "z.ai/glm-5.4/xhigh": {
+      "reward": 1,
+      "violations": []
+    },
+    "z.ai/glm-5.4/high": {
+      "reward": 1,
+      "violations": []
+    },
+    "z.ai/glm-5.4/medium": {
+      "reward": 1,
+      "violations": []
+    },
+    "z.ai/glm-5.4/low": {
+      "reward": 1,
+      "violations": []
+    },
+    "z.ai/glm-5.4/minimal": {
+      "reward": 1,
+      "violations": []
+    },
     "z.ai/glm-5.3/max": {
       "reward": 1,
       "violations": []

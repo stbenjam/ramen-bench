@@ -32,8 +32,8 @@ MODEL_SLUGS = {
     "claude-fable-5-2": "fable-5.2",
     "claude-haiku-5-5": "haiku-5.5",
 }
-# Harbor provider names that differ from the site vendor slug.
-PROVIDER_VENDORS = {"gemini": "google"}
+# Harbor provider and OpenRouter vendor names that differ from the site vendor slug.
+VENDOR_SLUGS = {"gemini": "google", "z-ai": "z.ai"}
 HARNESS_NAMES = {
     "claude-code": "Claude Code",
     "codex": "Codex",
@@ -177,11 +177,8 @@ def build_trial(trial: Path) -> tuple[dict, dict, Path]:
     model_id = agent["model_info"]["name"]
     provider = agent["model_info"]["provider"]
     # A gateway such as OpenRouter names the model "<vendor>/<model>".
-    vendor, model = (
-        model_id.split("/", 1)
-        if "/" in model_id
-        else (PROVIDER_VENDORS.get(provider, provider), model_id)
-    )
+    vendor, model = model_id.split("/", 1) if "/" in model_id else (provider, model_id)
+    vendor = VENDOR_SLUGS.get(vendor, vendor)
     effort = result["config"]["agent"]["kwargs"]["reasoning_effort"]
     # Pi calls disabled reasoning "off"; the site calls it "none".
     effort = {"off": "none"}.get(effort, effort)

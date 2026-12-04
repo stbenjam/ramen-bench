@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Ramen</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #050404; }
+  body { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+
+  .scene {
+    position: fixed; inset: 0; overflow: hidden; touch-action: none;
+    background:
+      linear-gradient(to bottom, rgba(0,0,0,0) 55%, rgba(0,0,0,0.55) 100%),
+      radial-gradient(ellipse 75% 65% at 50% 64%,
+                #261b16 0%, #150f0c 38%, #0a0807 72%, #050404 100%);
+  }
+
+  /* Warm "lamp" that lazily follows the pointer. Only its transform changes, so it stays cheap. */
+  .light {
+    position: absolute; left: 0; top: 0;
+    width: 90vmax; height: 90vmax; margin: -45vmax 0 0 -45vmax;
+    border-radius: 50%; pointer-events: none; mix-blend-mode: screen; will-change: transform;
+    background: radial-gradient(circle at 50% 50%,
+                rgba(255, 170, 100, 0.16) 0%, rgba(255, 130, 70, 0.06) 40%, rgba(255, 120, 60, 0) 70%);
+    transform: translate(50vw, 62vh);
+  }
+
+  .stage {
+    position: absolute; left: 50%; top: 50%;
+    width: min(130vw, 140vh); width: min(130vw, 140dvh);
+    aspect-ratio: 5 / 4;
+    transform: translate(-50%, -50%);
+    perspective: 1400px;
+  }
+  .stage svg { display: block; width: 100%; height: 100%; transform-origin: 50% 58%; will-change: transform; }
+
+  #fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+  .grain {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    pointer-events: none; mix-blend-mode: overlay; opacity: .55;
+  }
+
+  /* Gentle floating of the toppings on the broth */
+  .bob  { animation: bob 5.2s ease-in-out infinite alternate; }
+  .bob2 { animation: bob 6.7s ease-in-out -1.6s infinite alternate; }
+  .bob3 { animation: bob 4.4s ease-in-out -0.8s infinite alternate-reverse; }
+  @keyframes bob { from { transform: translateY(-1.6px); } to { transform: translateY(1.6px); } }
+
+  @media (prefers-reduced-motion: reduce) {
+    .bob, .bob2, .bob3 { animation: none; }
+  }
+</style>
+</head>
+<body>
+<div class="scene">
+  <div class="light" id="light" aria-hidden="true"></div>
+
+  <div class="stage" id="stage">
+    <svg id="art" viewBox="0 0 1000 800" xmlns="http://www.w3.org/2000/svg" role="img"
+         aria-label="A steaming bowl of vegan ramen in a dark, warm room">
+      <title>Steaming vegan ramen</title>
+      <defs>
+        <radialGradient id="gGlow" cx="50%" cy="50%" r="50%">
+          <stop offset="0"    stop-color="#ffb15e" stop-opacity="0.50"/>
+          <stop offset="0.35" stop-color="#e07a2a" stop-opacity="0.24"/>
+          <stop offset="0.7"  stop-color="#c85a1c" stop-opacity="0.07"/>
+          <stop offset="1"    stop-color="#c85a1c" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="gPool" cx="50%" cy="50%" r="50%">
+          <stop offset="0" stop-color="#ff9a40" stop-opacity="0.32"/>
+          <stop offset="1" stop-color="#ff9a40" stop-opacity="0"/>
+        </radialGradient>
+        <linearGradient id="gBody" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0"    stop-color="#7a3a2c"/>
+          <stop offset="0.35" stop-color="#4a221b"/>
+          <stop offset="0.8"  stop-color="#24110d"/>
+          <stop offset="1"    stop-color="#140a08"/>
+        </linearGradient>
+        <linearGradient id="gBodySide" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0"   stop-color="#ff9d5a" stop-opacity="0.18"/>
+          <stop offset="0.5" stop-color="#000" stop-opacity="0"/>
+          <stop offset="1"   stop-color="#000" stop-opacity="0.4"/>
+        </linearGradient>
+        <linearGradient id="gWall" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#2a1410"/>
+          <stop offset="1" stop-color="#5a2a20"/>
+        </linearGradient>
+        <linearGradient id="gRim" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#8e4b3b"/>
+          <stop offset="1" stop-color="#3a1a14"/>
+        </linearGradient>
+        <linearGradient id="gRimLight" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0"   stop-color="#ffb27a" stop-opacity="0.75"/>
+          <stop offset="0.5" stop-color="#ffb27a" stop-opacity="0.15"/>
+          <stop offset="1"   stop-color="#ffb27a" stop-opacity="0.35"/>
+        </linearGradient>
+        <radialGradient id="gBroth" cx="42%" cy="38%" r="65%">
+          <stop offset="0"   stop-color="#f6bd63"/>
+          <stop offset="0.5" stop-color="#dc8c33"/>
+          <stop offset="1"   stop-color="#9a5419"/>
+        </radialGradient>
+        <radialGradient id="gSheen" cx="50%" cy="50%" r="50%">
+          <stop offset="0" stop-color="#fff" stop-opacity="0.24"/>
+          <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+        </radialGradient>
+        <linearGradient id="gTofu" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#f8ebc8"/>
+          <stop offset="1" stop-color="#d8bf88"/>
+        </linearGradient>
+        <linearGradient id="gCap" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#a06a3c"/>
+          <stop offset="1" stop-color="#3e2212"/>
+        </linearGradient>
+        <linearGradient id="gLeaf" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#6aa84a"/>
+          <stop offset="1" stop-color="#2f5e24"/>
+        </linearGradient>
+        <linearGradient id="gNori" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#2f3630"/>
+          <stop offset="0.5" stop-color="#161a17"/>
+          <stop offset="1" stop-color="#0c0e0c"/>
+        </linearGradient>
+        <filter id="fBlur" x="-20%" y="-80%" width="140%" height="260%">
+          <feGaussianBlur stdDeviation="11"/>
+        </filter>
+        <clipPath id="cBroth"><ellipse cx="500" cy="340" rx="286" ry="66"/></clipPath>
+      </defs>
+
+      <!-- ambient glow + table -->
+      <ellipse id="halo" cx="500" cy="400" rx="540" ry="380" fill="url(#gGlow)" style="opacity:.78"/>
+      <ellipse cx="500" cy="668" rx="440" ry="64" fill="url(#gPool)"/>
+      <ellipse cx="500" cy="666" rx="320" ry="30" fill="#000" opacity="0.75" filter="url(#fBlur)"/>
+
+      <!-- bowl -->
+      <g id="bowl">
+        <path d="M188 330 C196 430 300 570 420 612 Q500 634 580 612 C700 570 804 430 812 330 Z" fill="url(#gBody)"/>
+        <path d="M188 330 C196 430 300 570 420 612 Q500 634 580 612 C700 570 804 430 812 330 Z" fill="url(#gBodySide)"/>
+        <ellipse cx="640" cy="470" rx="42" ry="105" fill="url(#gSheen)" opacity="0.5" transform="rotate(16 640 470)"/>
+        <ellipse cx="345" cy="455" rx="30" ry="90" fill="url(#gSheen)" opacity="0.22" transform="rotate(-14 345 455)"/>
+        <!-- foot -->
+        <path d="M440 616 L448 660 Q500 676 552 660 L560 616 Q500 634 440 616 Z" fill="#1a0c09"/>
+        <ellipse cx="500" cy="662" rx="52" ry="10" fill="#0c0605"/>
+        <!-- rim + inner wall -->
+        <ellipse cx="500" cy="330" rx="312" ry="80" fill="url(#gRim)"/>
+        <ellipse cx="500" cy="332" rx="298" ry="74" fill="url(#gWall)"/>
+        <ellipse cx="500" cy="330" rx="312" ry="80" fill="none" stroke="url(#gRimLight)" stroke-width="2.5"/>
+        <!-- broth -->
+        <ellipse id="broth" cx="500" cy="340" rx="286" ry="66" fill="url(#gBroth)"/>
+        <g clip-path="url(#cBroth)">
+          <ellipse cx="500" cy="340" rx="286" ry="66" fill="none" stroke="#3a1a08" stroke-width="18" opacity="0.45"/>
+          <ellipse id="sheen" cx="440" cy="322" rx="120" ry="30" fill="url(#gSheen)"/>
+        </g>
+        <ellipse cx="500" cy="340" rx="286" ry="66" fill="none" stroke="#ffd9a0" stroke-opacity="0.25" stroke-width="1.5"/>
+
+        <!-- nori sheet leaning on the back rim -->
+        <path d="M678 236 L740 222 L750 308 L672 316 Z" fill="url(#gNori)" stroke="#0b0c0e" stroke-width="1.5"/>
+        <path d="M687 242 L733 231 L741 298 L680 305 Z" fill="none" stroke="#4a524c" stroke-opacity="0.4" stroke-width="1"/>
+        <path d="M678 236 L740 222" fill="none" stroke="#7a837c" stroke-opacity="0.45" stroke-width="1.5"/>
+
+        <!-- contents -->
+        <g clip-path="url(#cBroth)">
+          <g id="noodles1" class="bob"></g>
+
+          <g class="bob2">
+            <g transform="translate(405 300) rotate(-10)">
+              <path d="M-34 4 C-34 -16 -14 -26 0 -26 C14 -26 34 -16 34 4 C20 12 -20 12 -34 4 Z" fill="url(#gCap)"/>
+              <path d="M-22 -8 Q0 2 22 -8 M-16 -17 Q0 -7 16 -17" fill="none" stroke="#d9a97a" stroke-opacity="0.45" stroke-width="2" stroke-linecap="round"/>
+              <rect x="-9" y="6" width="18" height="12" rx="5" fill="#eadcc2"/>
+            </g>
+            <g transform="translate(466 284) rotate(9) scale(.85)">
+              <path d="M-34 4 C-34 -16 -14 -26 0 -26 C14 -26 34 -16 34 4 C20 12 -20 12 -34 4 Z" fill="url(#gCap)"/>
+              <path d="M-22 -8 Q0 2 22 -8 M-16 -17 Q0 -7 16 -17" fill="none" stroke="#d9a97a" stroke-opacity="0.45" stroke-width="2" stroke-linecap="round"/>
+              <rect x="-9" y="6" width="18" height="12" rx="5" fill="#eadcc2"/>
+            </g>
+          </g>
+
+          <g id="noodles2" class="bob3"></g>
+
+          <g class="bob3">
+            <rect x="300" y="296" width="76" height="13" rx="6" fill="#e6d49c" stroke="#b89a5c" stroke-width="1" transform="rotate(-14 338 302)"/>
+            <rect x="318" y="310" width="76" height="13" rx="6" fill="#dcc98a" stroke="#ad8d50" stroke-width="1" transform="rotate(-6 356 316)"/>
+            <rect x="292" y="314" width="70" height="12" rx="6" fill="#efdfae" stroke="#b89a5c" stroke-width="1" transform="rotate(-22 327 320)"/>
+          </g>
+
+          <g id="corn" class="bob"></g>
+
+          <g class="bob2">
+            <g transform="translate(690 322) rotate(-5)">
+              <rect x="-33" y="-17" width="66" height="34" rx="7" fill="url(#gTofu)" stroke="#b59a62" stroke-width="1.2"/>
+              <rect x="-25" y="-11" width="50" height="9" rx="4.5" fill="#fff5dc" opacity=".4"/>
+            </g>
+            <g transform="translate(640 300) rotate(6)">
+              <rect x="-33" y="-17" width="66" height="34" rx="7" fill="url(#gTofu)" stroke="#b59a62" stroke-width="1.2"/>
+              <rect x="-25" y="-11" width="50" height="9" rx="4.5" fill="#fff5dc" opacity=".4"/>
+            </g>
+            <g transform="translate(592 322) rotate(-3)">
+              <rect x="-33" y="-17" width="66" height="34" rx="7" fill="url(#gTofu)" stroke="#b59a62" stroke-width="1.2"/>
+              <rect x="-25" y="-11" width="50" height="9" rx="4.5" fill="#fff5dc" opacity=".4"/>
+            </g>
+          </g>
+
+          <g class="bob3">
+            <g transform="translate(338 384) rotate(28)">
+              <path d="M-5 20 L5 20 L7 34 L-7 34 Z" fill="#e9f0d0"/>
+              <path d="M0 22 C-14 10 -20 -10 -10 -26 C-2 -34 10 -34 16 -24 C22 -12 18 10 6 22 Z" fill="url(#gLeaf)"/>
+              <path d="M0 22 C-2 8 -2 -10 2 -28" fill="none" stroke="#cfe6a8" stroke-opacity=".6" stroke-width="2"/>
+            </g>
+            <g transform="translate(308 364) rotate(-14) scale(.9)">
+              <path d="M-5 20 L5 20 L7 34 L-7 34 Z" fill="#e9f0d0"/>
+              <path d="M0 22 C-14 10 -20 -10 -10 -26 C-2 -34 10 -34 16 -24 C22 -12 18 10 6 22 Z" fill="url(#gLeaf)"/>
+              <path d="M0 22 C-2 8 -2 -10 2 -28" fill="none" stroke="#cfe6a8" stroke-opacity=".6" stroke-width="2"/>
+            </g>
+          </g>
+
+          <g id="chili"></g>
+          <g id="scallions"></g>
+          <g id="sesame"></g>
+
+          <ellipse cx="470" cy="345" rx="230" ry="52" fill="url(#gSheen)" opacity="0.18"/>
+        </g>
+      </g>
+    </svg>
+  </div>
+
+  <canvas id="fx" aria-hidden="true"></canvas>
+
+  <svg class="grain" aria-hidden="true">
+    <filter id="grainF">
+      <feTurbulence type="fractalNoise" baseFrequency="0.75" numOctaves="2" stitchTiles="stitch"/>
+      <feColorMatrix type="saturate" values="0"/>
+      <feComponentTransfer><feFuncA type="linear" slope="0.16" intercept="0"/></feComponentTransfer>
+    </filter>
+    <rect width="100%" height="100%" filter="url(#grainF)"/>
+  </svg>
+</div>
+
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const NS = 'http://www.w3.org/2000/svg';
+  const canvas = $('fx'), ctx = canvas.getContext('2d');
+  const svg = $('art'), light = $('light'), brothEl = $('broth'), sheenEl = $('sheen'), haloEl = $('halo');
+  const mq = matchMedia('(prefers-reduced-motion: reduce)');
+  let reduced = mq.matches;
+
+  /* ------------------------------------------------------------------
+     Plating — generated once with a seeded RNG so the dish is identical
+     on every load. Everything is plain SVG.
+     ------------------------------------------------------------------ */
+  const mulberry = seed => () => {
+    seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+    let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+  const el = (name, attrs, parent) => {
+    const e = document.createElementNS(NS, name);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    parent.appendChild(e); return e;
+  };
+  const smooth = pts => {
+    let d = `M${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`;
+    for (let i = 1; i < pts.length - 1; i++) {
+      const mx = (pts[i][0] + pts[i + 1][0]) / 2, my = (pts[i][1] + pts[i + 1][1]) / 2;
+      d += ` Q${pts[i][0].toFixed(1)} ${pts[i][1].toFixed(1)} ${mx.toFixed(1)} ${my.toFixed(1)}`;
+    }
+    return d;
+  };
+  const inside = (R, k) => {
+    const a = R() * 6.2832, r = Math.sqrt(R()) * k;
+    return [500 + Math.cos(a) * r * 286, 340 + Math.sin(a) * r * 66];
+  };
+
+  function noodleBundle(parent, seed, cx, cy, len, spread, count, deg) {
+    const R = mulberry(seed), a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+    for (let i = 0; i < count; i++) {
+      const v = count > 1 ? (i / (count - 1) - 0.5) * 2 : 0;
+      const amp = 4 + R() * 5, k = 0.045 + R() * 0.03, ph = R() * 6.283;
+      const pts = [];
+      for (let x = -len; x <= len; x += 8) {
+        const y = v * spread + Math.sin(x * k + ph) * amp + Math.sin(x * 0.011 + i * 1.7) * 5;
+        pts.push([cx + x * c - y * s, cy + x * s + y * c]);
+      }
+      const d = smooth(pts);
+      el('path', { d, fill: 'none', stroke: '#8a5a2c', 'stroke-opacity': .45, 'stroke-width': 13,
+                   'stroke-linecap': 'round', 'stroke-linejoin': 'round', transform: 'translate(1.5 3)' }, parent);
+      el('path', { d, fill: 'none', stroke: '#ebcf9c', 'stroke-width': 9.5,
+                   'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, parent);
+      el('path', { d, fill: 'none', stroke: '#fff4d8', 'stroke-opacity': .5, 'stroke-width': 2.4,
+                   'stroke-linecap': 'round', transform: 'translate(0 -2.6)' }, parent);
+    }
+  }
+  noodleBundle($('noodles1'), 11, 425, 348, 140, 38, 9, -8);
+  noodleBundle($('noodles2'), 23, 478, 362, 105, 24, 6, 22);
+
+  (function corn() {
+    const R = mulberry(5), g = $('corn'), pts = [];
+    let tries = 0;
+    while (pts.length < 14 && tries++ < 600) {
+      const a = R() * 6.2832, r = Math.sqrt(R()) * 27;
+      const x = 560 + Math.cos(a) * r, y = 372 + Math.sin(a) * r * 0.55;
+      if (pts.every(q => Math.hypot(q[0] - x, q[1] - y) > 10.5)) pts.push([x, y]);
+    }
+    for (const [x, y] of pts) {
+      el('circle', { cx: x.toFixed(1), cy: y.toFixed(1), r: 6.5, fill: '#f7c84a', stroke: '#c4921a', 'stroke-width': 1 }, g);
+      el('circle', { cx: (x - 2).toFixed(1), cy: (y - 2).toFixed(1), r: 2, fill: '#fff3b8', opacity: .8 }, g);
+    }
+  })();
+
+  (function chili() {
+    const R = mulberry(31), g = $('chili');
+    for (let i = 0; i < 9; i++) {
+      const [x, y] = inside(R, .8), rx = 6 + R() * 5, ry = rx * (0.4 + R() * 0.15), rot = (R() * 180 - 90).toFixed(0);
+      el('ellipse', { cx: x.toFixed(1), cy: y.toFixed(1), rx: rx.toFixed(1), ry: ry.toFixed(1), fill: '#d23f1a',
+                      opacity: .9, transform: `rotate(${rot} ${x.toFixed(1)} ${y.toFixed(1)})` }, g);
+      el('ellipse', { cx: (x - rx * .25).toFixed(1), cy: (y - ry * .3).toFixed(1), rx: (rx * .35).toFixed(1), ry: (ry * .35).toFixed(1),
+                      fill: '#ff9c6a', opacity: .7 }, g);
+    }
+  })();
+
+  (function scallions() {
+    const R = mulberry(47), g = $('scallions');
+    for (let i = 0; i < 11; i++) {
+      const [x, y] = inside(R, .85), r = 5 + R() * 1.5;
+      el('circle', { cx: x.toFixed(1), cy: y.toFixed(1), r: r.toFixed(1), fill: '#dcefb8', stroke: '#6a9b33', 'stroke-width': 2.6 }, g);
+    }
+  })();
+
+  (function sesame() {
+    const R = mulberry(71), g = $('sesame');
+    for (let i = 0; i < 16; i++) {
+      const [x, y] = inside(R, .9), rot = (R() * 180).toFixed(0);
+      el('ellipse', { cx: x.toFixed(1), cy: y.toFixed(1), rx: 3.2, ry: 1.9, fill: '#f8f0dc',
+                      transform: `rotate(${rot} ${x.toFixed(1)} ${y.toFixed(1)})` }, g);
+    }
+  })();
+
+  /* ------------------------------------------------------------------
+     Live layer: steam, embers, ripples, lighting — all pointer-reactive.
+     ------------------------------------------------------------------ */
+  let W = 0, H = 0, dpr = 1, raf = 0, last = 0, t = 0;
+  const bowl = { cx: 0, cy: 0, rx: 0, ry: 0, s: 1 };
+  const mouse = { x: -9999, y: -9999, px: -9999, py: -9999, vx: 0, vy: 0, in: false };
+  const cam = { x: 0, y: 0 };                 // bowl tilt, degrees
+  const lamp = { x: 0, y: 0 };                // warm light centre, px
+  const sheen = { x: 0, y: 0 };
+  let heat = 0.78, haloShown = -1;
+  const steam = [], ripples = [], embers = [];
+  let lastPuff = 0, lastRipple = 0, rippleX = 0, rippleY = 0;
+
+  const clamp = (n, a, b) => n < a ? a : n > b ? b : n;
+
+  // Pre-rendered soft puff sprite (drawn with code, tinted warm)
+  const sprite = document.createElement('canvas');
+  sprite.width = sprite.height = 128;
+  {
+    const c = sprite.getContext('2d');
+    const g = c.createRadialGradient(64, 64, 0, 64, 64, 64);
+    g.addColorStop(0, 'rgba(255,236,218,1)');
+    g.addColorStop(0.4, 'rgba(255,228,205,0.55)');
+    g.addColorStop(1, 'rgba(255,220,200,0)');
+    c.fillStyle = g; c.fillRect(0, 0, 128, 128);
+  }
+
+  function resize() {
+    W = innerWidth; H = innerHeight;
+    dpr = Math.min(2, devicePixelRatio || 1);
+    canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const r = brothEl.getBoundingClientRect();
+    bowl.cx = r.left + r.width / 2; bowl.cy = r.top + r.height / 2;
+    bowl.rx = r.width / 2 || 1; bowl.ry = r.height / 2 || 1;
+    bowl.s = clamp(bowl.rx / 286, 0.4, 3);
+
+    lamp.x = lamp.x || W * 0.5; lamp.y = lamp.y || H * 0.62;
+
+    embers.length = 0;
+    for (let i = 0; i < 26; i++) {
+      let x, y, tries = 0;
+      do {
+        x = Math.random() * W; y = Math.random() * H;
+      } while (Math.hypot((x - bowl.cx) / (bowl.rx * 1.08), (y - (bowl.cy + bowl.ry * 1.2)) / (bowl.ry * 2.6)) < 1 && tries++ < 40);
+      embers.push({ x, y, vx: (Math.random() - .5) * 5, vy: -(3 + Math.random() * 7),
+                    r: 0.8 + Math.random() * 1.2, a: 0.12 + Math.random() * 0.3, ph: Math.random() * 6.2832 });
+    }
+    if (reduced) renderStatic();
+  }
+
+  function spawnPuff() {
+    const a = Math.random() * 6.2832, r = Math.sqrt(Math.random()) * 0.82;
+    const s = Math.max(bowl.s, 0.8);
+    steam.push({
+      x: bowl.cx + Math.cos(a) * r * bowl.rx,
+      y: bowl.cy + Math.sin(a) * r * bowl.ry,
+      vx: (Math.random() - .5) * 8 * s, kx: 0, ky: 0,
+      vy: -H * (0.07 + Math.random() * 0.04),
+      age: 0, max: 3.4 + Math.random() * 2.4,
+      s: (10 + Math.random() * 14) * s, grow: (16 + Math.random() * 22) * s,
+      seed: Math.random() * 6.2832
+    });
+  }
+
+  function update(dt, now) {
+    // pointer velocity (low-passed) so the steam can be "stirred"
+    if (mouse.in && dt > 0) {
+      mouse.vx += (clamp((mouse.x - mouse.px) / dt, -2500, 2500) - mouse.vx) * 0.3;
+      mouse.vy += (clamp((mouse.y - mouse.py) / dt, -2500, 2500) - mouse.vy) * 0.3;
+    } else { mouse.vx *= 0.8; mouse.vy *= 0.8; }
+    mouse.px = mouse.x; mouse.py = mouse.y;
+
+    // parallax / tilt
+    const nx = mouse.in ? clamp((mouse.x - W / 2) / (W / 2), -1, 1) : 0;
+    const ny = mouse.in ? clamp((mouse.y - H / 2) / (H / 2), -1, 1) : 0;
+    cam.x += (nx * 4 - cam.x) * 0.06;
+    cam.y += (-ny * 3 - cam.y) * 0.06;
+    svg.style.transform = `rotateY(${cam.x.toFixed(3)}deg) rotateX(${cam.y.toFixed(3)}deg) translate3d(${(-cam.x * 1.5).toFixed(2)}px, ${(-cam.y * 1.2).toFixed(2)}px, 0)`;
+
+    // warm lamp
+    const lx = mouse.in ? mouse.x : W * 0.5, ly = mouse.in ? mouse.y : H * 0.62;
+    lamp.x += (lx - lamp.x) * 0.07; lamp.y += (ly - lamp.y) * 0.07;
+    light.style.transform = `translate(${lamp.x.toFixed(1)}px, ${lamp.y.toFixed(1)}px)`;
+
+    // the bowl "warms up" when attended to; the halo flickers softly like a candle
+    const dn = Math.hypot((mouse.x - bowl.cx) / (bowl.rx * 1.25), (mouse.y - bowl.cy) / (bowl.ry * 3));
+    const heatT = mouse.in && dn < 1 ? 1 : 0.78;
+    heat += (heatT - heat) * 0.04;
+    const hv = heat * (0.9 + 0.06 * Math.sin(t * 1.3) + 0.04 * Math.sin(t * 3.7 + 1));
+    if (Math.abs(hv - haloShown) > 0.004) { haloEl.style.opacity = hv.toFixed(3); haloShown = hv; }
+
+    // broth highlight drifts toward the pointer
+    const sx = mouse.in ? clamp((mouse.x - bowl.cx) / bowl.rx, -1, 1) : 0;
+    const sy = mouse.in ? clamp((mouse.y - bowl.cy) / bowl.ry, -1, 1) : 0;
+    sheen.x += (sx * 16 - sheen.x) * 0.08; sheen.y += (sy * 5 - sheen.y) * 0.08;
+    sheenEl.setAttribute('transform', `translate(${sheen.x.toFixed(2)} ${sheen.y.toFixed(2)})`);
+
+    // ripples where the pointer skims the broth
+    if (mouse.in && now - lastRipple > 70 && Math.hypot(mouse.x - rippleX, mouse.y - rippleY) > 3) {
+      const ex = (mouse.x - bowl.cx) / bowl.rx, ey = (mouse.y - bowl.cy) / bowl.ry;
+      if (ex * ex + ey * ey < 1) {
+        ripples.push({ x: mouse.x, y: mouse.y, age: 0 });
+        lastRipple = now; rippleX = mouse.x; rippleY = mouse.y;
+      }
+    }
+    for (let i = ripples.length - 1; i >= 0; i--) { ripples[i].age += dt; if (ripples[i].age > 0.9) ripples.splice(i, 1); }
+
+    // steam
+    if (now - lastPuff > (heat > 0.9 ? 26 : 36) && steam.length < 170) { spawnPuff(); lastPuff = now; }
+    const R = 220 * Math.max(bowl.s, 0.8), R2 = R * R;
+    for (let i = steam.length - 1; i >= 0; i--) {
+      const p = steam[i]; p.age += dt;
+      if (p.age > p.max) { steam.splice(i, 1); continue; }
+      p.kx += Math.sin(t * 1.6 + p.seed) * 8 * dt;
+      if (mouse.in) {
+        const dx = p.x - mouse.x, dy = p.y - mouse.y, d2 = dx * dx + dy * dy;
+        if (d2 < R2 && d2 > 1) {
+          const d = Math.sqrt(d2), k = 1 - d / R;
+          p.kx += (dx / d) * k * k * 260 * dt + mouse.vx * k * 0.12 * dt;
+          p.ky += (dy / d) * k * k * 80 * dt + mouse.vy * k * 0.05 * dt;
+        }
+      }
+      p.kx *= 1 - 1.1 * dt; p.ky *= 1 - 1.1 * dt;
+      p.x += (p.vx + p.kx) * dt; p.y += (p.vy + p.ky) * dt;
+    }
+
+    // embers
+    for (const e of embers) {
+      e.x += (e.vx + Math.sin(t * 0.7 + e.ph) * 3) * dt; e.y += e.vy * dt;
+      if (e.y < -10) { e.y = H + 10; e.x = Math.random() * W; }
+      if (e.x < -10) e.x = W + 10; else if (e.x > W + 10) e.x = -10;
+    }
+  }
+
+  function render() {
+    ctx.clearRect(0, 0, W, H);
+
+    for (const e of embers) {
+      const a = e.a * (0.6 + 0.4 * Math.sin(t * 2.5 + e.ph));
+      ctx.fillStyle = `rgba(255,176,120,${a.toFixed(3)})`;
+      ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, 6.2832); ctx.fill();
+    }
+
+    if (ripples.length) {
+      ctx.save();
+      ctx.beginPath(); ctx.ellipse(bowl.cx, bowl.cy, bowl.rx, bowl.ry, 0, 0, 6.2832); ctx.clip();
+      const ratio = bowl.ry / bowl.rx;
+      for (const r of ripples) {
+        const f = r.age / 0.9, rad = (6 + f * 48) * Math.max(bowl.s, 0.8);
+        ctx.strokeStyle = `rgba(255,228,196,${(0.5 * (1 - f)).toFixed(3)})`;
+        ctx.lineWidth = 1.8 - f;
+        ctx.beginPath(); ctx.ellipse(r.x, r.y, rad, rad * ratio, 0, 0, 6.2832); ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    for (const p of steam) {
+      const f = p.age / p.max;
+      const a = f < 0.25 ? f / 0.25 : 1 - (f - 0.25) / 0.75;
+      const s = p.s + p.grow * f;
+      const ox = Math.sin(p.seed + t * 0.8) * s * 0.3;
+      ctx.globalAlpha = (a * a * (3 - 2 * a) * 0.055).toFixed(4);
+      ctx.drawImage(sprite, p.x + ox - s, p.y - s * 1.4, s * 2, s * 2.8);
+      const s2 = s * 0.7;
+      ctx.drawImage(sprite, p.x - ox * 1.5 - s2, p.y - s2 * 2.1 - s2, s2 * 2, s2 * 2.6);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // Still, non-animated rendering for reduced-motion users: a soft haze instead of moving steam
+  function renderStatic() {
+    ctx.clearRect(0, 0, W, H);
+    const s0 = Math.max(bowl.s, 0.8);
+    for (let i = 0; i < 22; i++) {
+      const f = i / 21, s = (14 + f * 64) * s0;
+      const x = bowl.cx + Math.sin(i * 2.3) * bowl.rx * 0.22 * (1 + f);
+      const y = bowl.cy - f * H * 0.32;
+      ctx.globalAlpha = 0.085 * (1 - f * 0.75);
+      ctx.drawImage(sprite, x - s, y - s * 1.4, s * 2, s * 2.8);
+    }
+    ctx.globalAlpha = 1;
+    for (const e of embers) {
+      ctx.fillStyle = `rgba(255,176,120,${e.a.toFixed(3)})`;
+      ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, 6.2832); ctx.fill();
+    }
+  }
+
+  function frame(now) {
+    raf = 0;
+    const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt;
+    update(dt, now); render();
+    raf = requestAnimationFrame(frame);
+  }
+  function start() { if (!raf && !reduced) { last = performance.now(); raf = requestAnimationFrame(frame); } }
+  function stop() { if (raf) { cancelAnimationFrame(raf); raf = 0; } }
+
+  function setReduced(r) {
+    reduced = r; steam.length = 0; ripples.length = 0;
+    svg.style.transform = ''; sheenEl.setAttribute('transform', 'translate(0 0)'); sheen.x = sheen.y = 0;
+    cam.x = cam.y = 0; heat = 0.78; haloEl.style.opacity = '0.78'; haloShown = -1;
+    lamp.x = W * 0.5; lamp.y = H * 0.62;
+    light.style.transform = `translate(${lamp.x.toFixed(1)}px, ${lamp.y.toFixed(1)}px)`;
+    if (r) { stop(); renderStatic(); } else start();
+  }
+
+  function onMove(e) { mouse.x = e.clientX; mouse.y = e.clientY; mouse.in = true; }
+  addEventListener('pointermove', onMove, { passive: true });
+  addEventListener('pointerdown', onMove, { passive: true });
+  document.documentElement.addEventListener('mouseleave', () => { mouse.in = false; });
+  addEventListener('blur', () => { mouse.in = false; });
+  addEventListener('resize', resize);
+  document.addEventListener('visibilitychange', () => { document.hidden ? stop() : start(); });
+  if (mq.addEventListener) mq.addEventListener('change', e => setReduced(e.matches));
+  else if (mq.addListener) mq.addListener(e => setReduced(e.matches));
+
+  resize();
+
+  // Warm-up: pre-simulate a few seconds so the bowl is already steaming on first paint
+  if (!reduced) {
+    for (let i = 0; i < 90; i++) { t += 1 / 30; update(1 / 30, (i + 1) * 33.3); }
+    render();
+  }
+  start();
+})();
+</script>
+</body>
+</html>

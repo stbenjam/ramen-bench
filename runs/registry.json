@@ -126,6 +126,12 @@
     "xai/grok-4.5/high/run.json",
     "xai/grok-4.5/medium/run.json",
     "xai/grok-4.5/low/run.json",
+    "z.ai/glm-5.4/max/run.json",
+    "z.ai/glm-5.4/xhigh/run.json",
+    "z.ai/glm-5.4/high/run.json",
+    "z.ai/glm-5.4/medium/run.json",
+    "z.ai/glm-5.4/low/run.json",
+    "z.ai/glm-5.4/minimal/run.json",
     "z.ai/glm-5.3/max/run.json",
     "z.ai/glm-5.3/high/run.json",
     "mistralai/mistral-large-4-0/default/run.json",
@@ -187,7 +193,8 @@
     "thinkingmachines/inkling-2-mini": "2026-11-21T11:35:51.041954Z",
     "moonshotai/kimi-k3.1-pro": "2026-11-21T17:02:02.630552Z",
     "qwen/qwen3.8-27b": "2026-11-21T17:02:02.630664Z",
-    "amazon/ergo-1.0": "2026-12-01T23:15:38.497735Z"
+    "amazon/ergo-1.0": "2026-12-01T23:15:38.497735Z",
+    "z.ai/glm-5.4": "2026-12-04T20:10:35.446779Z"
   },
   "warnings": {
     "google/gemini-4-carbon/high": "This ramen has been reported to freeze or crash some browsers."

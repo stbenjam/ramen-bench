@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>ramen</title>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #0a0806;
+  }
+  canvas {
+    display: block;
+    width: 100vw;
+    height: 100vh;
+    touch-action: none;
+    cursor: none;
+  }
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<script>
+(() => {
+  "use strict";
+
+  const canvas = document.getElementById("scene");
+  const ctx = canvas.getContext("2d");
+
+  const reduceMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+  let reducedMotion = reduceMotionQuery.matches;
+  reduceMotionQuery.addEventListener?.("change", (e) => {
+    reducedMotion = e.matches;
+    resetSteam();
+  });
+
+  let W = 0, H = 0, DPR = 1;
+
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = Math.round(W * DPR);
+    canvas.height = Math.round(H * DPR);
+    canvas.style.width = W + "px";
+    canvas.style.height = H + "px";
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    layout();
+  }
+
+  // ----- Scene layout -----
+  const scene = {
+    cx: 0, cy: 0,       // bowl center (screen coords)
+    R: 0,               // bowl outer radius
+    tilt: 0.55,         // ellipse squash for top opening
+  };
+
+  // ----- Pointer state -----
+  const pointer = {
+    x: -9999, y: -9999,
+    tx: -9999, ty: -9999,
+    inside: false,
+    down: false,
+    warmth: 0, // 0..1 eased "hover over bowl"
+  };
+
+  // ----- Steam -----
+  const steam = [];
+  const MAX_STEAM = 70;
+  function spawnSteam(initial) {
+    const a = Math.random() * Math.PI * 2;
+    const r = Math.sqrt(Math.random()) * scene.R * 0.55;
+    const sx = scene.cx + Math.cos(a) * r;
+    const sy = scene.cy - scene.R * 0.08 + Math.sin(a) * r * scene.tilt * 0.6;
+    return {
+      x: sx, y: sy,
+      bx: sx, by: sy,
+      life: initial ? Math.random() : 0,
+      maxLife: 4 + Math.random() * 4,
+      size: 10 + Math.random() * 26,
+      seed: Math.random() * 1000,
+      drift: (Math.random() - 0.5) * 0.6,
+    };
+  }
+  function resetSteam() {
+    steam.length = 0;
+    for (let i = 0; i < MAX_STEAM; i++) steam.push(spawnSteam(true));
+  }
+
+  // ----- Broth ripples from pointer -----
+  const ripples = [];
+
+  // ----- Toppings layout (computed once per resize) -----
+  const toppings = [];
+
+  function layout() {
+    const size = Math.min(W, H);
+    scene.R = size * 0.26;
+    scene.cx = W / 2;
+    scene.cy = H * 0.56;
+
+    // Nori sheet (back left)
+    // Egg halves (back right)
+    // Scallions, corn, mushrooms scattered
+    toppings.length = 0;
+    const R = scene.R, t = scene.tilt;
+    const place = (ang, dist, type, scale, extra) => {
+      toppings.push({
+        x: scene.cx + Math.cos(ang) * R * dist,
+        y: scene.cy - R * 0.08 + Math.sin(ang) * R * dist * t,
+        ang, dist, type, s: scale, ...extra
+      });
+    };
+    // angle 0 = right, PI/2 = bottom(front), -PI/2 = top(back)
+    place(-Math.PI * 0.78, 0.52, "nori", 1.0, {});
+    place(-Math.PI * 0.28, 0.48, "egg", 1.0, {});
+    place(-Math.PI * 0.28 + 0.32, 0.30, "egg", 0.85, {});
+    place(Math.PI * 0.22, 0.45, "mushroom", 1.0, {});
+    place(Math.PI * 0.22 + 0.5, 0.25, "mushroom", 0.8, {});
+    place(Math.PI * 0.85, 0.5, "corn", 1.0, {});
+    // scallion rings
+    const scallionSpots = [
+      [0.1, 0.62], [0.5, 0.55], [-0.6, 0.6], [1.4, 0.6], [2.3, 0.55],
+      [-2.2, 0.45], [0.9, 0.35], [-1.2, 0.5], [2.8, 0.4], [0.3, 0.3],
+      [-0.3, 0.7], [1.9, 0.5]
+    ];
+    for (const [a, d] of scallionSpots) {
+      place(a, d, "scallion", 0.7 + Math.random() * 0.6, {});
+    }
+    // a few near center
+    for (let i = 0; i < 6; i++) {
+      place(Math.random() * Math.PI * 2, 0.1 + Math.random() * 0.25, "scallion", 0.6 + Math.random() * 0.5, {});
+    }
+  }
+
+  // ----- Helpers -----
+  const TAU = Math.PI * 2;
+
+  function hash(n) {
+    const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+    return s - Math.floor(s);
+  }
+
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function ease(t) { return t * t * (3 - 2 * t); }
+
+  // ----- Drawing: background -----
+  function drawBackground(time) {
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, "#070605");
+    g.addColorStop(0.55, "#120c08");
+    g.addColorStop(1, "#1c110a");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+
+    // warm glow behind bowl, breathing slowly, warmed by pointer
+    const breath = reducedMotion ? 0.5 : 0.5 + 0.5 * Math.sin(time * 0.0006);
+    const glow = 0.35 + breath * 0.15 + pointer.warmth * 0.25;
+    const gr = scene.R * (3.2 + pointer.warmth * 0.4);
+    const rg = ctx.createRadialGradient(scene.cx, scene.cy - scene.R * 0.3, scene.R * 0.2, scene.cx, scene.cy, gr);
+    rg.addColorStop(0, `rgba(255, 150, 60, ${0.22 * glow})`);
+    rg.addColorStop(0.4, `rgba(200, 100, 40, ${0.10 * glow})`);
+    rg.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = rg;
+    ctx.fillRect(0, 0, W, H);
+
+    // faint floating dust motes for atmosphere
+    ctx.save();
+    for (let i = 0; i < 24; i++) {
+      const seed = i * 7.13;
+      const sp = reducedMotion ? 0 : 1;
+      const x = (hash(seed) * W + Math.sin(time * 0.0003 + seed) * 30 * sp + time * 0.006 * sp * (0.3 + hash(seed + 1))) % W;
+      const y = (hash(seed + 2) * H - time * 0.01 * sp * (0.4 + hash(seed + 3))) % H;
+      const yy = y < 0 ? y + H : y;
+      const a = 0.05 + 0.08 * (0.5 + 0.5 * Math.sin(time * 0.001 + seed * 3)) * (0.5 + pointer.warmth * 0.5);
+      ctx.fillStyle = `rgba(255, 190, 120, ${a})`;
+      ctx.beginPath();
+      ctx.arc(x, yy, 0.8 + hash(seed + 4) * 1.4, 0, TAU);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // ----- Drawing: table surface / shadow -----
+  function drawSurface(time) {
+    const { cx, cy, R, tilt } = scene;
+    // soft shadow under bowl
+    ctx.save();
+    const sg = ctx.createRadialGradient(cx, cy + R * tilt * 0.72, R * 0.1, cx, cy + R * tilt * 0.72, R * 1.5);
+    sg.addColorStop(0, "rgba(0,0,0,0.75)");
+    sg.addColorStop(0.6, "rgba(0,0,0,0.35)");
+    sg.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = sg;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + R * tilt * 0.72, R * 1.5, R * 0.55, 0, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // ----- Drawing: bowl body -----
+  function drawBowl(time) {
+    const { cx, cy, R, tilt } = scene;
+    const rimY = cy - R * 0.08;
+    const bottomY = rimY + R * 1.15;
+    const topRx = R;
+    const topRy = R * tilt;
+    const botRx = R * 0.55;
+
+    ctx.save();
+    // bowl body path (side wall)
+    ctx.beginPath();
+    ctx.moveTo(cx - topRx, rimY);
+    ctx.bezierCurveTo(cx - topRx * 1.02, rimY + R * 0.75, cx - botRx * 1.5, bottomY - R * 0.18, cx - botRx, bottomY);
+    ctx.lineTo(cx + botRx, bottomY);
+    ctx.bezierCurveTo(cx + botRx * 1.5, bottomY - R * 0.18, cx + topRx * 1.02, rimY + R * 0.75, cx + topRx, rimY);
+    ctx.closePath();
+
+    // ceramic gradient (deep charcoal with warm reflections)
+    const bg = ctx.createLinearGradient(cx - topRx, 0, cx + topRx, 0);
+    bg.addColorStop(0, "#1a1512");
+    bg.addColorStop(0.18, "#3a2c22");
+    bg.addColorStop(0.45, "#5c4433");
+    bg.addColorStop(0.55, "#6b4e3a");
+    bg.addColorStop(0.8, "#33271f");
+    bg.addColorStop(1, "#15100d");
+    ctx.fillStyle = bg;
+    ctx.fill();
+
+    // subtle glaze sheen following pointer
+    const sheenX = clamp(pointer.x, cx - topRx, cx + topRx);
+    const shg = ctx.createLinearGradient(sheenX - R * 0.5, rimY, sheenX + R * 0.5, bottomY);
+    shg.addColorStop(0, `rgba(255, 200, 140, ${0.05 + pointer.warmth * 0.14})`);
+    shg.addColorStop(1, "rgba(255,200,140,0)");
+    ctx.fillStyle = shg;
+    ctx.fill();
+
+    // decorative glaze band
+    ctx.save();
+    ctx.clip();
+    ctx.strokeStyle = "rgba(20, 14, 10, 0.85)";
+    ctx.lineWidth = R * 0.035;
+    ctx.beginPath();
+    ctx.ellipse(cx, rimY + R * 0.42, topRx * 0.92, R * 0.24, 0, 0, Math.PI);
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(255, 190, 130, 0.12)";
+    ctx.lineWidth = R * 0.012;
+    ctx.beginPath();
+    ctx.ellipse(cx, rimY + R * 0.40, topRx * 0.92, R * 0.24, 0, 0, Math.PI);
+    ctx.stroke();
+    ctx.restore();
+
+    // inner rim shading (top opening interior)
+    ctx.beginPath();
+    ctx.ellipse(cx, rimY, topRx, topRy, 0, 0, TAU);
+    const ig = ctx.createRadialGradient(cx, rimY, topRx * 0.6, cx, rimY, topRx);
+    ig.addColorStop(0, "rgba(0,0,0,0)");
+    ig.addColorStop(0.85, "rgba(0,0,0,0.25)");
+    ig.addColorStop(1, "rgba(0,0,0,0.55)");
+    ctx.fillStyle = ig;
+    ctx.fill();
+
+    // rim highlight
+    ctx.beginPath();
+    ctx.ellipse(cx, rimY, topRx, topRy, 0, 0, TAU);
+    ctx.strokeStyle = "rgba(255, 215, 170, 0.35)";
+    ctx.lineWidth = R * 0.022;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(cx, rimY, topRx * 0.985, topRy * 0.985, 0, 0, TAU);
+    ctx.strokeStyle = "rgba(0,0,0,0.5)";
+    ctx.lineWidth = R * 0.012;
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  // ----- Drawing: broth -----
+  function drawBroth(time) {
+    const { cx, cy, R, tilt } = scene;
+    const rimY = cy - R * 0.08;
+    const rx = R * 0.94, ry = R * tilt * 0.94;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(cx, rimY, rx, ry, 0, 0, TAU);
+    ctx.clip();
+
+    // broth base: rich dark miso-tan
+    const bg = ctx.createRadialGradient(cx + rx * 0.1, rimY - ry * 0.2, rx * 0.1, cx, rimY, rx);
+    bg.addColorStop(0, "#c98a3c");
+    bg.addColorStop(0.35, "#a8621f");
+    bg.addColorStop(0.7, "#7a3f10");
+    bg.addColorStop(1, "#4d2408");
+    ctx.fillStyle = bg;
+    ctx.fillRect(cx - rx, rimY - ry, rx * 2, ry * 2);
+
+    // gentle ambient swirl in broth
+    ctx.globalCompositeOperation = "lighter";
+    const swirl = reducedMotion ? 0 : time * 0.00025;
+    for (let i = 0; i < 5; i++) {
+      const a = swirl * (1 + i * 0.3) + i * 1.7;
+      const px = cx + Math.cos(a) * rx * 0.45;
+      const py = rimY + Math.sin(a * 1.3) * ry * 0.4;
+      const pr = rx * (0.25 + 0.1 * Math.sin(a * 2));
+      const g = ctx.createRadialGradient(px, py, 0, px, py, pr);
+      g.addColorStop(0, `rgba(255, 170, 80, ${0.05 + 0.03 * Math.sin(a * 3)})`);
+      g.addColorStop(1, "rgba(255,170,80,0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(cx - rx, rimY - ry, rx * 2, ry * 2);
+    }
+    // oil droplets glistening
+    for (let i = 0; i < 26; i++) {
+      const seed = i * 3.7;
+      const a = hash(seed) * TAU + (reducedMotion ? 0 : Math.sin(time * 0.0004 + seed) * 0.05);
+      const d = Math.sqrt(hash(seed + 1)) * 0.9;
+      const px = cx + Math.cos(a) * rx * d;
+      const py = rimY + Math.sin(a) * ry * d;
+      const pr = (1.2 + hash(seed + 2) * 2.6) * (R / 200);
+      const tw = 0.5 + 0.5 * Math.sin(time * 0.002 + seed * 5);
+      ctx.fillStyle = `rgba(255, 215, 140, ${0.25 + tw * 0.45})`;
+      ctx.beginPath();
+      ctx.ellipse(px, py, pr * 1.6, pr, 0, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = `rgba(255, 255, 230, ${0.3 + tw * 0.5})`;
+      ctx.beginPath();
+      ctx.ellipse(px - pr * 0.4, py - pr * 0.3, pr * 0.5, pr * 0.3, 0, 0, TAU);
+      ctx.fill();
+    }
+    ctx.globalCompositeOperation = "source-over";
+
+    // ripples from pointer
+    for (const rp of ripples) {
+      const rr = rp.r;
+      ctx.strokeStyle = `rgba(255, 220, 160, ${rp.a * 0.5})`;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.ellipse(rp.x, rp.y, rr, rr * tilt, 0, 0, TAU);
+      ctx.stroke();
+      ctx.strokeStyle = `rgba(255, 220, 160, ${rp.a * 0.25})`;
+      ctx.beginPath();
+      ctx.ellipse(rp.x, rp.y, rr * 0.7, rr * 0.7 * tilt, 0, 0, TAU);
+      ctx.stroke();
+    }
+
+    // noodles (wavy strands under broth surface)
+    ctx.lineCap = "round";
+    for (let i = 0; i < 14; i++) {
+      const seed = i * 11.3;
+      const baseY = rimY + (hash(seed) - 0.5) * ry * 1.3;
+      const phase = hash(seed + 1) * TAU;
+      const wob = reducedMotion ? 0 : Math.sin(time * 0.0012 + phase) * 0.15;
+      ctx.beginPath();
+      for (let x = -rx; x <= rx; x += rx / 24) {
+        const yy = baseY + Math.sin((x / rx) * 4 + phase + wob) * ry * 0.16;
+        const px = cx + x;
+        // keep inside ellipse
+        const inside = 1 - (x * x) / (rx * rx) - ((yy - rimY) * (yy - rimY)) / (ry * ry);
+        if (inside < 0) { ctx.moveTo(px, yy); continue; }
+        if (x === -rx) ctx.moveTo(px, yy); else ctx.lineTo(px, yy);
+      }
+      ctx.strokeStyle = i % 3 === 0 ? "rgba(245, 215, 150, 0.55)" : "rgba(230, 190, 120, 0.45)";
+      ctx.lineWidth = 3.5 * (R / 200) + (i % 2) * 1.2;
+      ctx.stroke();
+      ctx.strokeStyle = "rgba(255, 240, 200, 0.18)";
+      ctx.lineWidth = 1.2 * (R / 200);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  // ----- Drawing: chopsticks resting on bowl -----
+  function drawChopsticks(time) {
+    const { cx, cy, R, tilt } = scene;
+    const rimY = cy - R * 0.08;
+    ctx.save();
+    const sx = cx + R * 0.72;
+    const sy = rimY - R * 0.08;
+    const ex = cx + R * 1.45;
+    const ey = rimY - R * 0.62;
+    for (let i = 0; i < 2; i++) {
+      const off = i * R * 0.045;
+      const g = ctx.createLinearGradient(sx, sy, ex, ey);
+      g.addColorStop(0, "#5a3a1e");
+      g.addColorStop(0.5, "#8a5a30");
+      g.addColorStop(1, "#c89a68");
+      ctx.strokeStyle = g;
+      ctx.lineWidth = R * 0.032;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(sx + off * 0.3, sy + off);
+      ctx.lineTo(ex + off * 0.3, ey + off);
+      ctx.stroke();
+      ctx.strokeStyle = "rgba(255, 230, 200, 0.25)";
+      ctx.lineWidth = R * 0.008;
+      ctx.beginPath();
+      ctx.moveTo(sx + off * 0.3, sy + off - R * 0.012);
+      ctx.lineTo(ex + off * 0.3, ey + off - R * 0.012);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // ----- Drawing: toppings -----
+  function drawToppings(time) {
+    const R = scene.R;
+    const bob = (seed) => reducedMotion ? 0 : Math.sin(time * 0.0011 + seed) * R * 0.006;
+
+    // sort by y so front items draw over back items
+    const sorted = [...toppings].sort((a, b) => a.y - b.y);
+    for (const t of sorted) {
+      ctx.save();
+      ctx.translate(t.x, t.y + bob(t.ang * 10));
+      switch (t.type) {
+        case "nori": drawNori(R, t, time); break;
+        case "egg": drawEgg(R, t, time); break;
+        case "mushroom": drawMushroom(R, t, time); break;
+        case "corn": drawCorn(R, t, time); break;
+        case "scallion": drawScallion(R, t, time); break;
+      }
+      ctx.restore();
+    }
+  }
+
+  function drawNori(R, t) {
+    const w = R * 0.26, h = R * 0.36;
+    ctx.rotate(-0.25);
+    // sheet
+    const g = ctx.createLinearGradient(-w / 2, -h, w / 2, 0);
+    g.addColorStop(0, "#0c1a0e");
+    g.addColorStop(0.5, "#16301a");
+    g.addColorStop(1, "#0a150c");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.roundRect(-w / 2, -h, w, h, w * 0.08);
+    ctx.fill();
+    // fiber texture lines
+    ctx.strokeStyle = "rgba(60, 100, 60, 0.35)";
+    ctx.lineWidth = 1;
+    for (let i = 0; i < 6; i++) {
+      const x = -w / 2 + (i + 0.5) * (w / 6);
+      ctx.beginPath();
+      ctx.moveTo(x, -h * 0.9);
+      ctx.lineTo(x + 2, -h * 0.1);
+      ctx.stroke();
+    }
+    // sheen
+    ctx.fillStyle = "rgba(180, 255, 180, 0.08)";
+    ctx.beginPath();
+    ctx.roundRect(-w / 2 + 2, -h + 2, w * 0.35, h - 4, w * 0.08);
+    ctx.fill();
+  }
+
+  function drawEgg(R, t, time) {
+    const rx = R * 0.14 * t.s, ry = R * 0.19 * t.s;
+    ctx.rotate(0.5);
+    // white
+    const g = ctx.createRadialGradient(-rx * 0.3, -ry * 0.3, rx * 0.2, 0, 0, ry);
+    g.addColorStop(0, "#fff6e6");
+    g.addColorStop(0.7, "#f3e3c8");
+    g.addColorStop(1, "#d9c19d");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, rx, ry, 0, 0, TAU);
+    ctx.fill();
+    // yolk
+    const yg = ctx.createRadialGradient(-rx * 0.15, -ry * 0.1, rx * 0.05, 0, ry * 0.05, rx * 0.6);
+    yg.addColorStop(0, "#ffd75e");
+    yg.addColorStop(0.6, "#f5a623");
+    yg.addColorStop(1, "#c9710d");
+    ctx.fillStyle = yg;
+    ctx.beginPath();
+    ctx.ellipse(0, ry * 0.08, rx * 0.58, ry * 0.5, 0, 0, TAU);
+    ctx.fill();
+    // yolk glisten
+    ctx.fillStyle = "rgba(255,255,235,0.7)";
+    ctx.beginPath();
+    ctx.ellipse(-rx * 0.2, -ry * 0.08, rx * 0.12, ry * 0.1, -0.4, 0, TAU);
+    ctx.fill();
+    // shadow edge
+    ctx.strokeStyle = "rgba(120, 80, 40, 0.35)";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, rx, ry, 0, 0.2, Math.PI - 0.2);
+    ctx.stroke();
+  }
+
+  function drawMushroom(R, t, time) {
+    const s = R * 0.12 * t.s;
+    ctx.rotate(t.ang * 0.5);
+    // cap
+    const g = ctx.createRadialGradient(-s * 0.3, -s * 0.4, s * 0.1, 0, 0, s);
+    g.addColorStop(0, "#e8d6b8");
+    g.addColorStop(0.6, "#c9ab84");
+    g.addColorStop(1, "#8f6e4a");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, s, s * 0.62, 0, Math.PI, TAU);
+    ctx.lineTo(s, s * 0.1);
+    ctx.quadraticCurveTo(0, s * 0.3, -s, s * 0.1);
+    ctx.closePath();
+    ctx.fill();
+    // ridges
+    ctx.strokeStyle = "rgba(110, 80, 50, 0.5)";
+    ctx.lineWidth = 1;
+    for (let i = -2; i <= 2; i++) {
+      ctx.beginPath();
+      ctx.moveTo(i * s * 0.25, -s * 0.05);
+      ctx.lineTo(i * s * 0.35, -s * 0.5);
+      ctx.stroke();
+    }
+    // highlight
+    ctx.fillStyle = "rgba(255, 250, 240, 0.25)";
+    ctx.beginPath();
+    ctx.ellipse(-s * 0.3, -s * 0.3, s * 0.25, s * 0.12, -0.5, 0, TAU);
+    ctx.fill();
+  }
+
+  function drawCorn(R, t) {
+    const s = R * 0.1;
+    for (let i = 0; i < 7; i++) {
+      const a = hash(i * 2.1 + t.ang) * TAU;
+      const d = hash(i * 5.3) * s * 0.9;
+      const x = Math.cos(a) * d, y = Math.sin(a) * d * 0.6;
+      const g = ctx.createRadialGradient(x - 1.5, y - 1.5, 0.5, x, y, 3.5);
+      g.addColorStop(0, "#ffe680");
+      g.addColorStop(0.7, "#f7c631");
+      g.addColorStop(1, "#b98a10");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.ellipse(x, y, 3.6, 3, 0, 0, TAU);
+      ctx.fill();
+    }
+  }
+
+  function drawScallion(R, t, time) {
+    const s = R * 0.03 * t.s;
+    ctx.rotate(t.ang);
+    // outer ring
+    ctx.fillStyle = "#3f8a2f";
+    ctx.beginPath();
+    ctx.ellipse(0, 0, s * 1.5, s * 1.1, 0, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = "#8fd06a";
+    ctx.beginPath();
+    ctx.ellipse(0, 0, s * 1.1, s * 0.8, 0, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = "#dff5c8";
+    ctx.beginPath();
+    ctx.ellipse(0, 0, s * 0.6, s * 0.45, 0, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,0.5)";
+    ctx.beginPath();
+    ctx.ellipse(-s * 0.3, -s * 0.3, s * 0.3, s * 0.15, -0.4, 0, TAU);
+    ctx.fill();
+  }
+
+  // ----- Drawing: steam -----
+  function drawSteam(dt, time) {
+    const { cx, cy, R } = scene;
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    for (const p of steam) {
+      p.life += dt / p.maxLife;
+      if (p.life >= 1) {
+        Object.assign(p, spawnSteam(false));
+        continue;
+      }
+      const L = p.life;
+      // rise with easing; wobble; pointer pushes steam away
+      const rise = ease(L) * R * 2.1;
+      const wob = reducedMotion ? 0 : Math.sin(time * 0.0015 + p.seed) * (10 + L * 30);
+      let x = p.bx + wob + p.drift * rise * 0.3;
+      let y = p.by - rise;
+      // pointer interaction: steam bends away from cursor
+      const dx = x - pointer.tx, dy = y - pointer.ty;
+      const d2 = dx * dx + dy * dy;
+      const rad = R * 0.9;
+      if (d2 < rad * rad && pointer.inside) {
+        const d = Math.sqrt(d2) || 1;
+        const f = (1 - d / rad) * R * 0.35;
+        x += (dx / d) * f;
+        y += (dy / d) * f * 0.6;
+      }
+      p.x = x; p.y = y;
+      const alpha = Math.sin(L * Math.PI) * 0.22 * (1 - L * 0.3);
+      const size = p.size * (0.6 + L * 1.8) * (R / 200);
+      const g = ctx.createRadialGradient(x, y, 0, x, y, size);
+      g.addColorStop(0, `rgba(255, 225, 190, ${alpha})`);
+      g.addColorStop(0.5, `rgba(255, 200, 160, ${alpha * 0.45})`);
+      g.addColorStop(1, "rgba(255,200,160,0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(x, y, size, 0, TAU);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // ----- Drawing: vignette -----
+  function drawVignette() {
+    const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.25, W / 2, H / 2, Math.max(W, H) * 0.75);
+    g.addColorStop(0, "rgba(0,0,0,0)");
+    g.addColorStop(1, "rgba(0,0,0,0.75)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+    // subtle film grain
+    ctx.save();
+    ctx.globalAlpha = 0.035;
+    ctx.globalCompositeOperation = "overlay";
+    const gs = 64;
+    for (let y = 0; y < H; y += gs) {
+      for (let x = 0; x < W; x += gs) {
+        const v = hash(x * 0.37 + y * 1.91) * 255;
+        ctx.fillStyle = `rgb(${v},${v},${v})`;
+        ctx.fillRect(x, y, gs, gs);
+      }
+    }
+    ctx.restore();
+  }
+
+  // ----- Pointer handling -----
+  function inBowl(x, y) {
+    const { cx, cy, R, tilt } = scene;
+    const rimY = cy - R * 0.08;
+    const dx = (x - cx) / (R * 0.94);
+    const dy = (y - rimY) / (R * tilt * 0.94);
+    return dx * dx + dy * dy < 1;
+  }
+
+  let lastRipple = 0;
+  function onMove(e) {
+    const pt = e.touches ? e.touches[0] : e;
+    if (!pt) return;
+    pointer.tx = pt.clientX;
+    pointer.ty = pt.clientY;
+    pointer.inside = true;
+    const now = performance.now();
+    if (inBowl(pointer.tx, pointer.ty) && !reducedMotion && now - lastRipple > 140) {
+      lastRipple = now;
+      ripples.push({ x: pointer.tx, y: pointer.ty, r: scene.R * 0.03, a: 0.8 });
+      if (ripples.length > 12) ripples.shift();
+    }
+  }
+  function onLeave() {
+    pointer.inside = false;
+  }
+  function onDown(e) {
+    pointer.down = true;
+    onMove(e);
+    if (!reducedMotion) {
+      const pt = e.touches ? e.touches[0] : e;
+      ripples.push({ x: pt.clientX, y: pt.clientY, r: scene.R * 0.03, a: 1 });
+      ripples.push({ x: pt.clientX, y: pt.clientY, r: scene.R * 0.005, a: 0.9 });
+    }
+  }
+  function onUp() { pointer.down = false; }
+
+  window.addEventListener("pointermove", onMove, { passive: true });
+  window.addEventListener("pointerdown", onDown, { passive: true });
+  window.addEventListener("pointerup", onUp, { passive: true });
+  window.addEventListener("pointerleave", onLeave, { passive: true });
+  window.addEventListener("touchmove", onMove, { passive: true });
+  document.addEventListener("mouseleave", onLeave);
+  window.addEventListener("resize", resize);
+
+  // ----- Main loop -----
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min((now - last) / 1000, 0.05);
+    last = now;
+
+    // ease pointer
+    pointer.x = lerp(pointer.x, pointer.tx, 0.12);
+    pointer.y = lerp(pointer.y, pointer.ty, 0.12);
+    const targetWarm = pointer.inside && inBowl(pointer.tx, pointer.ty) ? 1 : 0;
+    pointer.warmth = lerp(pointer.warmth, targetWarm, reducedMotion ? 1 : 0.05);
+
+    // update ripples
+    for (let i = ripples.length - 1; i >= 0; i--) {
+      const r = ripples[i];
+      r.r += scene.R * (reducedMotion ? 0 : 0.02);
+      r.a -= 0.02;
+      if (r.a <= 0) ripples.splice(i, 1);
+    }
+
+    // gentle parallax of the whole scene
+    let px = 0, py = 0;
+    if (!reducedMotion && pointer.inside) {
+      px = ((pointer.x / W) - 0.5) * -scene.R * 0.08;
+      py = ((pointer.y / H) - 0.5) * -scene.R * 0.05;
+    }
+    scene.px = lerp(scene.px || 0, px, 0.06);
+    scene.py = lerp(scene.py || 0, py, 0.06);
+
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    drawBackground(now);
+
+    ctx.save();
+    ctx.translate(scene.px, scene.py);
+    drawSurface(now);
+    drawChopsticks(now);
+    drawBowl(now);
+    drawBroth(now);
+    drawToppings(now);
+    drawSteam(reducedMotion ? 0 : dt, now);
+    ctx.restore();
+
+    drawVignette();
+    requestAnimationFrame(frame);
+  }
+
+  // init
+  resize();
+  resetSteam();
+  // pre-warm steam
+  for (let i = 0; i < 120; i++) for (const p of steam) p.life = Math.min(p.life + 1 / 60 / p.maxLife * 2, p.life);
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
