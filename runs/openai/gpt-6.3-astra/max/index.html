@@ -1,0 +1,1225 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0c090c">
+<title>Vegan Ramen</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #0c090c; }
+  main { position: fixed; inset: 0; overflow: hidden; isolation: isolate; }
+  canvas { display: block; position: absolute; pointer-events: none; }
+  #room, #air { inset: 0; height: 100%; width: 100%; }
+  #dish { transform-origin: 50% 92%; }
+  #vapor, #air { mix-blend-mode: screen; }
+  @media (prefers-reduced-motion: no-preference) {
+    #dish, #vapor { will-change: transform; }
+  }
+</style>
+</head>
+<body>
+<main role="img" aria-label="Steam curls up from a dark ceramic bowl of vegan ramen with golden noodles, shiitake mushrooms, bok choy, seared tofu, corn, chilies and spring onions.">
+  <canvas id="room" aria-hidden="true"></canvas>
+  <canvas id="dish" aria-hidden="true"></canvas>
+  <canvas id="vapor" aria-hidden="true" width="460" height="270"></canvas>
+  <canvas id="air" aria-hidden="true"></canvas>
+</main>
+<script>
+(() => {
+  'use strict';
+
+  const room = document.getElementById('room');
+  const dish = document.getElementById('dish');
+  const vapor = document.getElementById('vapor');
+  const air = document.getElementById('air');
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const pi = Math.PI, tau = 2 * pi;
+  const mix = (from, to, amount) => from + (to - from) * amount;
+  const clamp = (value, low = 0, high = 1) => Math.max(low, Math.min(high, value));
+  let ctx, unit, vertical, originX, originY, width, height;
+  let seed = 13942;
+
+  function random(low = 0, high = 1) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return mix(low, high, seed / 4294967296);
+  }
+
+  const field = Float32Array.from({ length: 65536 }, () => random(-1, 1));
+
+  function noise(px, py) {
+    const left = Math.floor(px), top = Math.floor(py);
+    let across = px - left, down = py - top;
+    across *= across * (3 - 2 * across);
+    down *= down * (3 - 2 * down);
+    const cell = left + top * 256;
+    return mix(mix(field[cell & 65535], field[(cell + 1) & 65535], across),
+               mix(field[(cell + 256) & 65535], field[(cell + 257) & 65535], across), down);
+  }
+
+  function stops(gradient, colors) {
+    colors.forEach((color, index) => {
+      if (Array.isArray(color)) gradient.addColorStop(...color);
+      else gradient.addColorStop(index / (colors.length - 1), color);
+    });
+    return gradient;
+  }
+
+  function linear(x1, y1, x2, y2, ...colors) {
+    return stops(ctx.createLinearGradient(x1, y1, x2, y2), colors);
+  }
+
+  function radial(cx, cy, radius, ...colors) {
+    return stops(ctx.createRadialGradient(cx, cy, 0, cx, cy, radius), colors);
+  }
+
+  function local(cx, cy, angle = 0, scaleX = 1, scaleY = scaleX) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    if (angle) ctx.rotate(angle);
+    ctx.scale(scaleX, scaleY);
+  }
+
+  function glow(cx, cy, rx, ry, ...colors) {
+    local(cx, cy, 0, rx, ry);
+    ctx.fillStyle = radial(0, 0, 1, ...colors);
+    ctx.fillRect(-1, -1, 2, 2);
+    ctx.restore();
+  }
+
+  function ellipse(cx, cy, rx, ry, angle = 0) {
+    const path = new Path2D();
+    path.ellipse(cx, cy, rx, ry, angle, 0, tau);
+    return path;
+  }
+
+  function paint(shape, fill, edge, thickness = 1) {
+    const path = typeof shape === 'string' ? new Path2D(shape) : shape;
+    if (fill) {
+      ctx.fillStyle = fill;
+      ctx.fill(path);
+    }
+    if (edge) {
+      ctx.strokeStyle = edge;
+      ctx.lineWidth = thickness;
+      ctx.stroke(path);
+    }
+    return path;
+  }
+
+  const line = (shape, color, thickness) => paint(shape, null, color, thickness);
+
+  function dot(cx, cy, rx, ry, color, angle = 0) {
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx, ry, angle, 0, tau);
+    ctx.fillStyle = color;
+    ctx.fill();
+  }
+
+  function clipped(path, callback) {
+    ctx.save();
+    ctx.clip(typeof path === 'string' ? new Path2D(path) : path);
+    callback();
+    ctx.restore();
+  }
+
+  function grain(amount) {
+    const image = ctx.getImageData(0, 0, ctx.canvas.width, ctx.canvas.height);
+    const pixels = image.data;
+    for (let pos = 0; pos < pixels.length; pos += 4) {
+      if (!pixels[pos + 3]) continue;
+      const delta = field[(pos >> 2) & 65535] * amount * (0.28 + Math.min(pixels[pos], 160) / 118);
+      pixels[pos] += delta;
+      pixels[pos + 1] += delta;
+      pixels[pos + 2] += delta;
+    }
+    ctx.putImageData(image, 0, 0);
+  }
+
+  function wood() {
+    const table = document.createElement('canvas');
+    const depth = (height - originY) / vertical - 16;
+    const span = width / unit;
+    table.width = Math.min(1050, Math.ceil(room.width * 0.45));
+    table.height = Math.ceil(depth / height * vertical * room.height);
+    const surface = table.getContext('2d');
+    const image = surface.createImageData(table.width, table.height);
+    const pixels = image.data;
+    let pos = 0;
+    for (let row = 0; row < table.height; row++) {
+      const distance = row / table.height * depth;
+      const perspective = 0.72 + distance * 0.0016;
+      const along = Math.log(perspective) * 560;
+      const focus = clamp((distance - 35) / 195);
+      const fade = clamp(distance / 128);
+      const light = 0.25 + 0.75 * Math.exp(-distance * 0.0026);
+      for (let col = 0; col < table.width; col++) {
+        const across = (col / table.width - originX / width) * span;
+        const grainX = across / perspective;
+        const grainY = along + 8 * noise(grainX / 340, along / 57) + 1.7 * noise(grainX / 150, along / 19);
+        const waves = noise(grainX / 310, grainY / 21) + 0.6 * noise(grainX / 140, grainY / 7);
+        const streaks = noise(grainX / 93, grainY / 2.9) + noise(grainX / 35, grainY / 1.3);
+        const fibers = noise(grainX / 14, grainY / 0.72);
+        const pores = Math.pow(clamp((streaks * 0.79 + fibers) * 0.61), 3);
+        const shine = Math.exp(-Math.pow((across + 438) / (177 + distance * 0.37), 2));
+        const bounce = Math.exp(-Math.pow((across - 422) / 244, 2));
+        const intensity = (0.78 + 0.18 * waves + focus * (0.17 * streaks + 0.12 * fibers)) * light;
+        const warm = (15 + shine * 89 + bounce * 47) * (intensity + 1.65 * focus * pores) * Math.exp(-distance / 626);
+        pixels[pos++] = 9 + 27 * intensity + warm;
+        pixels[pos++] = 6 + 10 * intensity + warm * 0.383;
+        pixels[pos++] = 10 + 9 * intensity + warm * 0.138;
+        pixels[pos++] = fade * 255;
+      }
+    }
+    surface.putImageData(image, 0, 0);
+    ctx.drawImage(table, -originX / unit, 16, span, depth);
+    for (const level of [161, 285, 459, 737]) {
+      local(0, level, random(-0.009, 0.009));
+      const seam = new Path2D('M-2400 0 Q-470 -3 0 0 T2400 0');
+      line(seam, '#12060866', 5);
+      line(seam, '#04040aaa', 1.8);
+      ctx.translate(0, 2.8);
+      line(seam, linear(-950, 0, 950, 0, '#b3531e00', '#ff8b434d', '#85411700', '#ffac582a', '#ff984100'), 1.4);
+      ctx.restore();
+    }
+    for (let index = 0; index < 940; index++) {
+      const px = random(-1100, 1100), py = random(112, 686);
+      dot(px, py, random(0.6, 26), random(0.19, 0.87), random() < 0.6 ? '#ffb36117' : '#10070bb0', random(-0.024, 0.024));
+    }
+  }
+
+  function paintRoom() {
+    seed = 43;
+    ctx = room.getContext('2d', { alpha: false, willReadFrequently: true });
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = linear(0, 0, 0, room.height, '#0a090e', '#1a1014', '#281512', '#0c080b');
+    ctx.fillRect(0, 0, room.width, room.height);
+    const scale = room.width / width;
+    ctx.setTransform(scale * unit, 0, 0, scale * vertical, scale * originX, scale * originY);
+    glow(-175, -58, 880, 560, '#d95a16a6', '#913a1869', '#50210e00');
+    glow(-373, -8, 445, 379, '#ff8e24aa', '#da4b183f', '#8c260000');
+    glow(415, 35, 510, 510, '#d455197a', '#851e001f', '#701d0000');
+    glow(550, -319, 680, 498, '#11162780', '#14172a00');
+    for (let index = 0; index < 28; index++) {
+      const side = random() < 0.5 ? -1 : 1;
+      const px = random(335, 920) * side, py = random(-270, 68);
+      const size = random(10, 68);
+      ctx.globalAlpha = random(0.04, 0.42) * (1 - Math.abs(py / 410));
+      glow(px, py, size * 2.6, size * 2.6, '#ff813483', '#e74c031e', '#e74c0300');
+      glow(px, py, size, size, '#ffbb6896', '#ff9b4790', [0.68, '#ff873363'], '#d9521a00');
+    }
+    ctx.globalAlpha = 1;
+    wood();
+    glow(75, 329, 640, 131, '#030307', '#090208d0', '#09030700');
+    glow(6, 335, 359, 83, '#000004', '#020105ed', '#06030600');
+    glow(0, 338, 195, 46, '#000000', '#000000', '#01010300');
+    glow(-3, 375, 185, 20, '#77311330', '#ac420000');
+    local(-originX / unit, -originY / vertical, 0, width / unit, height / vertical);
+    ctx.fillStyle = radial(0.5, 0.46, 0.73, '#04030600', [0.38, '#04030600'], [0.72, '#05040864'], '#040308e6');
+    ctx.fillRect(0, 0, 1, 1);
+    ctx.restore();
+    grain(7);
+  }
+
+  const shell = new Path2D('M-462 0 C-455 138 -336 265 -165 320 C-91 352 91 352 165 320 C336 265 455 138 462 0Z');
+  const inside = ellipse(0, 0, 446, 168);
+  const soup = ellipse(0, 30, 433, 164);
+  const opening = new Path2D('M-446 0 A446 168 0 0 0 446 0 L565 -410 H-565Z');
+
+  function gold() {
+    return linear(-462, 0, 462, 0, '#fff0a2', [0.065, '#be6829'], [0.18, '#ffcf77'],
+      [0.24, '#fff5c9'], [0.35, '#eaa35c'], [0.57, '#7d4021'], [0.7, '#9e5c2e'],
+      [0.85, '#edb263'], [0.93, '#975024'], '#ffc470');
+  }
+
+  function waves() {
+    const pattern = new Path2D();
+    const pitch = 98, spacing = 34;
+    for (let row = 0; row < 7; row++) {
+      for (let col = -8; col <= 8; col++) {
+        const center = (col + (row % 2) / 2) * pitch;
+        for (let arc = 0; arc < 5; arc++) {
+          const radius = pitch * 0.5 - arc * 10;
+          let drawing = false;
+          const steps = 12 + Math.ceil(radius * 0.42);
+          for (let step = 0; step <= steps; step++) {
+            const angle = step * pi / steps;
+            const dx = -radius * Math.cos(angle), dy = -radius * Math.sin(angle);
+            if (Math.hypot(pitch / 2 - Math.abs(dx), spacing - dy) < pitch / 2 - 0.85) continue;
+            const depth = (row * spacing + 25 + dy) / 248;
+            const turn = (center + dx) / 459;
+            const curve = 461 - 36 * depth - 245 * depth * depth;
+            if (Math.cos(turn) < (36 + 490 * depth) * 0.39 / 272) continue;
+            const px = curve * Math.sin(turn);
+            const py = 6 + depth * 272 + curve * 0.39 * Math.cos(turn);
+            if (drawing) pattern.lineTo(px, py);
+            else pattern.moveTo(px, py);
+            drawing = true;
+          }
+        }
+      }
+    }
+    line(pattern, linear(-449, 0, 449, 0, '#e4953b05', '#ffb55791', '#ffdc9899', '#dda4666b', '#ca84543b', '#bf815566', '#ef90491a'), 1.85);
+  }
+
+  function porcelain() {
+    const foot = paint('M-180 290 L-171 332 C-162 388 162 388 171 332 L180 290Z',
+      linear(-175, 0, 175, 0, '#efa851', '#2b1e1a', '#25232b', '#0e0d14', '#060611', '#0b0810', '#642416'), '#10080b', 2);
+    clipped(foot, () => {
+      line('M-177 322 C-157 382 157 382 177 322', '#b86734', 3.4);
+      line('M-177 326 C-157 386 157 386 177 326', '#e9ac5c65', 2);
+      glow(10, 301, 260, 67, '#040207', '#060208bf', '#0b060500');
+    });
+    paint(shell, linear(-462, 0, 462, 0, '#ffa94b', [0.033, '#7b3821'], [0.105, '#382729'],
+      [0.2, '#26303d'], [0.36, '#182535'], [0.58, '#101722'], [0.76, '#0c101b'],
+      [0.92, '#241b23'], [0.98, '#6c3726'], '#e6964f'), '#ce692b', 1.5);
+    clipped(shell, () => {
+      glow(-256, 143, 304, 218, '#70939975', '#314c6420', '#10477700');
+      glow(303, 177, 143, 125, '#392e3378', '#c9804100');
+      waves();
+      for (let index = 0; index < 160; index++) {
+        const depth = random();
+        const rx = 461 - 36 * depth - 245 * depth * depth;
+        const ry = rx * 0.392;
+        const cy = 6 + depth * 272;
+        const mark = new Path2D();
+        mark.ellipse(0, cy, rx, ry, 0, random(0.3, 1.6), random(1.6, 2.85));
+        line(mark, random() < 0.4 ? '#a5d6e20a' : '#00000c18', random(0.4, 2.5));
+      }
+      for (let index = 0; index < 2400; index++) {
+        const size = 0.23 + 1.7 * Math.pow(random(), 5);
+        dot(random(-455, 455), random(41, 344), size, size * random(0.4, 0.93),
+          random() < 0.65 ? '#04040e85' : random() < 0.42 ? '#ffbe656e' : '#e6faff36');
+      }
+      glow(77, 372, 570, 247, '#010107', '#03030bc4', '#05070c00');
+      line(shell, '#fe8a2c16', 28);
+      line(shell, '#ffaf4d1d', 13);
+      line(shell, linear(-461, 0, 461, 0, '#ffd77e', '#f6872940', '#b95a1b00', '#b95a1b00', '#df854568'), 5);
+      line('M-463 0 A463 198 0 0 0 463 0', '#100911', 24);
+      line('M-463 0 A463 204 0 0 0 463 0', gold(), 1.7);
+      line('M-463 0 A463 196 0 0 0 463 0', gold(), 4);
+      line('M-463 0 A463 188 0 0 0 463 0', '#06040b', 6);
+    });
+    paint(ellipse(0, 0, 462, 184), linear(0, -184, 0, 184,
+      '#ffcc7f', [0.04, '#a46233'], [0.43, '#65331c'], [0.62, '#101320'], '#141019'), gold(), 3.4);
+    line(ellipse(0, -2, 457, 180), gold(), 4);
+    line(ellipse(0, 0, 452, 174), '#1f1617', 6);
+    paint(inside, linear(0, -168, 0, 60, '#0a0709', '#352122', '#1f1118', '#8f3c1a'), '#e99c54', 1.8);
+    clipped(inside, () => {
+      glow(-393, 10, 224, 192, '#ffaf5099', '#ff722800');
+      glow(401, -16, 170, 149, '#ff823399', '#ff722800');
+      line(ellipse(0, 23, 447, 173), '#080713', 7);
+      line(ellipse(0, 24, 447, 173), gold(), 1.7);
+    });
+  }
+
+  function curve(points, tension = 1) {
+    const path = new Path2D();
+    path.moveTo(points[0], points[1]);
+    const last = points.length - 2;
+    for (let pos = 0; pos < last; pos += 2) {
+      const prev = Math.max(0, pos - 2), next = Math.min(last, pos + 4);
+      path.bezierCurveTo(
+        points[pos] + (points[pos + 2] - points[prev]) * tension / 6,
+        points[pos + 1] + (points[pos + 3] - points[prev + 1]) * tension / 6,
+        points[pos + 2] - (points[next] - points[pos]) * tension / 6,
+        points[pos + 3] - (points[next + 1] - points[pos + 1]) * tension / 6,
+        points[pos + 2], points[pos + 3]);
+    }
+    return path;
+  }
+
+  function cut(points, roughness = 1) {
+    const path = new Path2D();
+    for (let index = 0; index < points.length; index++) {
+      const [x1, y1] = points[index];
+      const [x2, y2] = points[(index + 1) % points.length];
+      const count = Math.ceil(Math.hypot(x2 - x1, y2 - y1) * 0.63);
+      for (let step = 0; step < count; step++) {
+        const px = mix(x1, x2, step / count), py = mix(y1, y2, step / count);
+        const offset = roughness * (random(-1, 1) + noise(px * 0.09, py * 0.09));
+        path.lineTo(px + offset, py + offset * 0.8);
+      }
+    }
+    path.closePath();
+    return path;
+  }
+
+  function broth() {
+    paint(soup, linear(0, -132, 0, 168, '#7f2409', '#f67d09', '#e84604', '#af2203', '#962006'), '#fdae51', 2.3);
+    clipped(soup, () => {
+      glow(-304, 21, 240, 151, '#ffb416', '#fa640ec9', '#ee601300');
+      glow(293, 11, 224, 146, '#ffb01b', '#ff4d048b', '#ff530000');
+      glow(9, 135, 290, 66, '#ff9514ec', '#ff590900');
+      for (let index = 0; index < 650; index++) {
+        const px = random(-434, 434), py = random(-134, 172);
+        const size = random(2, 40);
+        const syrup = ['#ffbf2169', '#ff760962', '#ffad0c4f', '#99130a50', '#87130b58'];
+        dot(px, py, size, size * random(0.09, 0.47), syrup[Math.floor(random(0, syrup.length))], random(-0.23, 0.23));
+      }
+      for (let index = 0; index < 1300; index++) {
+        const px = random(-436, 436), py = random(-124, 170);
+        if (Math.abs(px) < 250 && Math.abs(py) < 92) continue;
+        const size = 0.72 + 10.5 * Math.pow(random(), 4.5);
+        const rise = size * random(0.32, 0.54);
+        const oil = random() < 0.65;
+        paint(ellipse(px, py, size, rise), oil ? '#c33008a6' : '#ffbf2791', oil ? '#ffa514' : '#d1480f', 0.75);
+        if (random() < 0.47) dot(px - size * 0.33, py - rise * 0.73, size * 0.46, rise * 0.27, '#fff4acdc', -0.12);
+      }
+      for (let index = 0; index < 220; index++) {
+        const angle = random(0, tau);
+        const scale = random(0.73, 1);
+        const px = Math.cos(angle) * 430 * scale, py = 24 + Math.sin(angle) * 155 * scale;
+        dot(px, py, random(0.8, 6.6), random(0.5, 1.8), random() < 0.45 ? '#fff7bd' : '#ffce53c9', random(-0.3, 0.3));
+      }
+      line(soup, '#aa280450', 20);
+      line(soup, '#ffad398c', 10);
+      line(soup, '#ffeb9885', 3);
+      glow(-6, 2, 417, 148, '#4e0903', '#882305bf', '#a32b0000');
+      line(inside, '#5a1105ad', 20);
+      line(inside, '#fcb34b5c', 8);
+    });
+  }
+
+  function nori(px, py, angle, wide, tall) {
+    local(px, py, angle);
+    const sheet = cut([[0, 0], [wide * 0.55, -4], [wide, -2], [wide - 3, tall * 0.47],
+      [wide + 4, tall], [2, tall - 3], [-2, tall * 0.47]], 1.8);
+    paint(sheet, '#10201c', '#1c100e', 2.6);
+    clipped(sheet, () => {
+      const texture = document.createElement('canvas');
+      texture.width = (wide + 16) * 1.5;
+      texture.height = (tall + 16) * 1.5;
+      const surface = texture.getContext('2d');
+      const image = surface.createImageData(texture.width, texture.height);
+      const pixels = image.data;
+      let pos = 0;
+      for (let row = 0; row < texture.height; row++) {
+        for (let col = 0; col < texture.width; col++) {
+          const across = col / 1.5 + px, down = row / 1.5;
+          const fold = noise(across / 18, down / 16) + 0.35 * noise(across / 8, down / 3);
+          const wrinkle = noise(across * 0.64, down * 0.45 + fold) + random(-0.6, 0.6);
+          const gleam = clamp(0.43 + 0.25 * fold + 0.27 * wrinkle);
+          const light = gleam * gleam * (0.86 + 0.35 * Math.sin(down / 8 + fold));
+          pixels[pos++] = 6 + light * 87;
+          pixels[pos++] = 16 + light * 82;
+          pixels[pos++] = 17 + light * 59;
+          pixels[pos++] = 255;
+        }
+      }
+      surface.putImageData(image, 0, 0);
+      ctx.drawImage(texture, -8, -8, wide + 16, tall + 16);
+      glow(7, 15, wide * 0.65, tall * 0.81, '#d9943848', '#97b71f00');
+      glow(wide, tall * 0.44, wide * 0.68, tall * 0.9, '#06070fce', '#03040b00');
+      ctx.fillStyle = linear(0, 19, 0, tall, '#09040e00', '#05070c65', '#04040bfd');
+      ctx.fillRect(-8, -8, wide + 16, tall + 16);
+      line(sheet, linear(0, -3, 0, tall, '#ffdf7f', [0.07, '#c9914086'], '#22423300'), 5);
+      line(sheet, '#ffdf7957', 1.3);
+    });
+    ctx.restore();
+  }
+
+  function chopstick(x1, y1, x2, y2) {
+    const length = Math.hypot(x2 - x1, y2 - y1);
+    local(x2, y2, Math.atan2(y2 - y1, x2 - x1));
+    const stick = paint(`M${-length} -4.6 L-1 -10 Q4 -9 4 0 Q4 10 -1 10 L${-length} 4.6Z`,
+      linear(0, -10, 0, 10, '#ffc46e', '#9e441d', '#702513', '#350e0a', '#210c0c', '#0d070a', '#642514'), '#2e0d08', 1.5);
+    clipped(stick, () => {
+      ctx.fillStyle = linear(-length, 0, 0, 0, '#f9932dbf', [0.58, '#b8310f26'], '#1e080a00');
+      ctx.fillRect(-length, -10, length, 20);
+      ctx.fillStyle = linear(0, -10, 0, 10, '#ffd071', '#bf3014', '#8f130a', '#450a09', '#1e090c', '#57160f');
+      ctx.fillRect(-108, -10, 114, 20);
+      for (let index = 0; index < 58; index++) {
+        const px = random(-length, -50), py = random(-9, 8);
+        dot(px, py, random(12, 112), random(0.08, 0.55), random() < 0.4 ? '#ffd6912a' : '#1c03075e', -0.005);
+      }
+      for (const [position, size] of [[-117, 2], [-109, 6], [-99, 1.8], [-24, 2], [-17, 2], [-9, 5]]) {
+        paint(`M${position} -11 Q${position + 5} 0 ${position} 11 l${size} 0 q5 -11 0 -22Z`,
+          linear(0, -10, 0, 10, '#fff7ae', '#ffce71', '#d58d40', '#75441c', '#30170c', '#cd7734'));
+      }
+      line(`M${-length} -4.1 L0 -9.4`, '#ffb34bb0', 1.5);
+      paint(`M${-length} -2 L-3 -7 Q-41 -4.6 -102 -5Z`, '#ffe99c69');
+      line(`M${-length} 4.4 L0 9.8`, '#ff783678', 0.95);
+    });
+    dot(0, 0, 3.4, 9, '#360e0b');
+    ctx.restore();
+  }
+
+  function strand(points, size) {
+    const noodle = curve(points);
+    local(1, 3.5);
+    line(noodle, '#72140570', size + 6.6);
+    line(noodle, '#7f2803c9', size + 2.8);
+    ctx.translate(-1, -3.5);
+    line(noodle, '#9f3507', size + 1);
+    line(noodle, linear(-17, -70, 22, 130, '#ed8612', '#ff9b0f', '#de6509'), size);
+    ctx.translate(-0.8, -1.5);
+    line(noodle, linear(-142, 103, 138, -31, '#f89215', '#ffbf34', '#ffc641', '#ffbb24', '#f88c0d'), size * 0.76);
+    ctx.translate(-0.55, -1.3);
+    const offset = random(-76, 76);
+    line(noodle, linear(offset - 175, 32, offset + 175, 5,
+      '#f89318', '#ffe475', '#ffcd46', '#ffef8f', '#ffdb52', '#fa9c14'), size * 0.43);
+    ctx.translate(0, -0.43);
+    ctx.setLineDash([random(8, 23), random(15, 40), 4, random(5, 19)]);
+    line(noodle, '#ffffc6bb', size * 0.14);
+    ctx.restore();
+  }
+
+  function bundle(count, dx, dy, points, size = 14) {
+    for (let index = 0; index < count; index++) {
+      const shifted = points.map((value, pos) => value + (pos % 2 ? dy : dx) * index + random(-2.6, 2.6));
+      strand(shifted, size + random(-1.5, 1.5));
+    }
+  }
+
+  function noodles() {
+    ctx.save();
+    ctx.globalAlpha = 0.79;
+    bundle(2, -5, 10, [-236, 8, -296, -56, -348, -52, -370, -8, -396, 12, -341, 44, -283, 38]);
+    bundle(2, 4, 12, [189, -40, 264, -63, 315, -27, 359, -42, 383, -16, 324, 17, 283, 19]);
+    bundle(2, -1, 13, [-277, 45, -189, 73, -93, 76, -41, 98, 26, 106, 103, 74, 183, 103, 253, 72]);
+    ctx.restore();
+    glow(-20, 54, 329, 85, '#9b2606', '#a42c07c7', '#d43c0000');
+    bundle(4, -2, 13, [-228, 6, -172, -37, -119, -50, -78, -85, -20, -77, 15, -60, 117, -96, 162, -50, 229, -39]);
+    bundle(4, 2, 12, [-191, 8, -129, -25, -86, 19, -52, 33, -4, -14, 76, -42, 129, -20, 178, -32, 250, -11]);
+    bundle(3, -9, 9, [106, -34, 161, -17, 175, 25, 154, 53, 132, 81, 158, 103, 214, 82, 279, 66]);
+    bundle(3, 0, 12, [-232, -20, -166, 32, -115, 40, -84, 63, -45, 87, 17, 91, 60, 67, 126, 69, 181, 31, 251, 26]);
+    bundle(3, -4, 12, [-185, 49, -165, -5, -113, -37, -64, -18, -33, 14, 12, 18, 49, 2, 90, 14, 113, 46, 169, 24, 222, 24]);
+    bundle(3, -7, 10, [-243, 34, -162, 48, -133, 78, -88, 88, -35, 47, 17, 44, 53, 80, 87, 94, 129, 79, 177, 60, 210, 77]);
+    bundle(2, 5, 10, [-181, -30, -169, 18, -120, 19, -89, 50, -54, 63, -9, 30, 20, -16, 104, -35, 154, -10, 229, 5]);
+    bundle(2, 3, 13, [-137, -45, -77, -29, -43, -4, 4, -8, 44, 24, 93, 27, 153, -8, 191, 23, 231, 24], 15.5);
+    glow(-144, 52, 88, 79, '#a6420096', '#a8420000');
+    glow(196, 35, 99, 84, '#a23c00c9', '#a53c0000');
+  }
+
+  function droplet(px, py, radius, ratio = 0.68) {
+    local(px, py, 0, radius, radius * ratio);
+    dot(0, 0.14, 1.03, 1.1, '#310e0452');
+    dot(0, 0, 1, 1, linear(0, -1, 0, 1, '#fff6ad19', '#ffe38805', '#fff9c597'));
+    dot(-0.29, -0.48, 0.46, 0.23, '#ffffdbed', -0.33);
+    ctx.restore();
+  }
+
+  function choy(px, py, angle, wide, tall) {
+    local(px, py, angle, wide, tall);
+    const blade = new Path2D(`M-2 -36 C-24 -48 -25 -66 -40 -71
+      C-61 -79 -48 -93 -60 -99 C-73 -106 -63 -116 -68 -126
+      Q-74 -135 -66 -146 C-75 -162 -64 -164 -58 -172
+      C-55 -179 -59 -188 -45 -191 Q-39 -204 -26 -201
+      C-18 -214 -9 -202 -1 -207 C9 -214 21 -208 25 -202
+      Q50 -205 49 -185 C62 -184 58 -171 64 -165
+      C73 -156 64 -149 69 -136 Q75 -125 64 -117
+      C64 -106 54 -103 54 -93 C55 -78 36 -84 29 -68 Q16 -43 -2 -36Z`);
+    line(blade, '#2315064f', 6);
+    paint(blade, linear(-43, -207, 40, -62, '#daef4a', '#6dac12', '#328213', '#10522a', '#022521'), '#21440a', 1.7);
+    clipped(blade, () => {
+      glow(39, -158, 78, 88, '#95d12695', '#46850900');
+      glow(-36, -103, 68, 73, '#4ba823c0', '#7aad0a00');
+      for (let index = 0; index < 240; index++) {
+        const across = random(-65, 65), down = random(-202, -71);
+        const shine = random() + (across < 0 ? 0.17 : -0.1);
+        dot(across, down, random(1, 12), random(2, 5), shine > 0.52 ? '#d3ff461d' : '#002a1b31', -Math.sign(across) * random(0.15, 1.45));
+      }
+      for (const side of [-1, 1]) {
+        local(0, 0, 0, side, 1);
+        for (let index = 0; index < 6; index++) {
+          const base = -57 - index * 21 + random(-4, 4);
+          const reach = [52, 67, 69, 64, 51, 29][index] + random(-5, 5);
+          const end = base - random(38, 58);
+          const mid = base - 24;
+          const vein = `M0 ${base} C15 ${mid} ${reach * 0.73} ${mid + 8} ${reach} ${end}`;
+          paint(`${vein} Q${reach * 0.73} ${mid + 28} 4 ${base + 17}Z`,
+            linear(20, mid, 36, base + 14, '#05281200', '#00381e82', '#00210e05'));
+          paint(`${vein} Q${reach * 0.5} ${mid - 10} 1 ${base - 9}Z`, '#ddfa412e');
+          line(vein, '#092a123d', 4.5);
+          paint(`${vein} C${reach * 0.68} ${mid + 9} 16 ${mid + 2} 0 ${base + 5}Z`,
+            linear(0, base, reach, end, '#bdde4d', '#a5dc3cab', '#f6f77b08'));
+          line(`M15 ${mid + 10} Q29 ${mid - 3} ${reach * 0.51} ${end - 11}`, '#b5ed515c', 1.1);
+          line(`M32 ${mid + 2} Q${reach * 0.8} ${mid + 5} ${reach + 16} ${end + 22}`, '#d1f35f46', 1);
+          line(`M19 ${mid + 3} Q29 ${mid - 6} ${reach * 0.78} ${end + 4}`, '#edff8966', 1.5);
+        }
+        ctx.restore();
+      }
+      glow(2, -80, 85, 143, '#083313b0', '#18461700');
+      line(blade, linear(0, -210, 24, -102, '#f9fd7a', '#c1e72d9c', '#c1e72d22'), 7);
+      line(blade, '#f7ff957a', 2);
+      for (let index = 0; index < 20; index++) {
+        droplet(random(-61, 61), random(-201, -91), random(0.9, 3.7), random(0.55, 1.3));
+      }
+    });
+    const stem = paint(`M-25 -7 C-22 -46 -4 -64 -3 -106 Q-1 -152 -7 -193
+      C5 -163 3 -112 8 -93 C14 -66 31 -44 27 -11 Q25 6 3 6 Q-22 5 -25 -7Z`,
+      linear(-19, -8, 19, -85, '#fff6bf', '#edff99', '#bbec50', '#7bbb23', '#8bbd208c'), '#27440c88', 1.4);
+    clipped(stem, () => {
+      paint('M-2 -188 Q-3 -74 -21 -8 Q-16 -6 -10 -7 Q4 -67 -2 -188', '#ffffbf8d');
+      paint('M1 -143 Q6 -53 10 5 L33 8 V-93Z', linear(3, 0, 29, -6, '#50832100', '#095118ab'));
+      paint('M0 -113 Q4 -56 -7 5 L-1 1 Q8 -53 0 -113', '#86ad1873');
+      line('M-6 -191 Q2 -145 -1 -102 Q-2 -72 -15 -42', '#f5ffacb0', 1.8);
+      line('M4 -92 Q10 -41 7 -14', '#fffccb8a', 2.4);
+      glow(0, 12, 70, 43, '#377016e0', '#9cbd0000');
+    });
+    ctx.restore();
+  }
+
+  function starCut(turn) {
+    local(-5, -21, turn, 0.94, 0.76);
+    const star = new Path2D();
+    const rays = [];
+    star.moveTo(19, -11);
+    for (let index = 0; index < 6; index++) {
+      const angle = index * pi / 3;
+      const length = random(72, 85);
+      const shift = random(-5, 4);
+      const point = (along, across) => [along * Math.cos(angle) - across * Math.sin(angle),
+        along * Math.sin(angle) + across * Math.cos(angle)];
+      star.quadraticCurveTo(...point(length * 0.64, -9 + shift), ...point(length, shift));
+      star.quadraticCurveTo(...point(length * 0.67, 9 + shift), ...point(19, 11));
+      rays.push([angle, length, shift]);
+    }
+    star.closePath();
+    line(star, '#471004', 7);
+    line(star, '#e27b2c', 2.6);
+    paint(star, radial(-13, 2, 83, '#fff7bd', '#ffe298', '#ffc16b', '#c26b24'));
+    clipped(star, () => {
+      for (const [angle, length, shift] of rays) {
+        local(0, 0, angle, 1, Math.sin(angle + turn) > 0 ? -1 : 1);
+        paint(`M8 -16 L${length + 4} ${shift - 4} L${length + 4} ${shift + 3} Q52 -4 17 -3Z`,
+          linear(14, 0, 76, 1, '#cc721e1a', '#984308ab', '#562103bf'));
+        line(`M17 10 Q44 7 ${length - 2} ${shift + 2}`, '#fff7c8bb', 2.6);
+        ctx.restore();
+      }
+    });
+    ctx.restore();
+  }
+
+  function shiitake(px, py, size, angle, starAngle) {
+    glow(px + 8, py + 49 * size, size * 136, size * 77, '#3e0d04f0', '#671a04b3', '#67190400');
+    local(px, py, angle, size, size * 0.82);
+    const gills = paint('M-100 12 C-100 109 68 115 96 30 Q113 -18 54 -57 L-68 -48Z',
+      linear(0, 35, 0, 91, '#500f04', '#ffbf69', '#9a4212'), '#481803', 2);
+    clipped(gills, () => {
+      for (let index = 0; index < 54; index++) {
+        const across = random(-130, 130);
+        line(`M8 4 Q${across * 0.71} 62 ${across} 87`, '#65150077', 1.7);
+      }
+    });
+    const cap = paint(`M-103 16 C-108 -11 -91 -55 -57 -75 C-21 -99 28 -92 60 -74
+      C89 -58 112 -17 104 19 C98 50 66 68 38 74 Q-1 81 -37 73 C-80 66 -101 41 -103 16Z`,
+      radial(-37, -57, 151, '#ed8e35', '#a94310', '#772306', '#481004', '#260a05'), '#42140a', 2.1);
+    clipped(cap, () => {
+      glow(20, 73, 118, 40, '#ee571453', '#d4520800');
+      glow(-70, -38, 80, 68, '#ef965069', '#ffb85100');
+      for (let index = 0; index < 890; index++) {
+        const turn = random(0, tau), dist = random(21, 107);
+        const across = Math.cos(turn) * dist, down = Math.sin(turn) * dist * 0.83 - 5;
+        const stain = random() < 0.56 ? '#3008042d' : '#fca64a1d';
+        dot(across, down, random(0.7, 10), random(0.5, 2.9), stain, turn + random(-0.4, 0.4));
+      }
+      for (let index = 0; index < 145; index++) {
+        const turn = random(0, tau);
+        local(0, -1, 0, 1, 0.81);
+        ctx.rotate(turn);
+        const start = random(61, 97);
+        line(`M${start} 0 Q${start + 7} ${random(-4, 4)} 104 ${random(-6, 6)}`,
+          random() < 0.7 ? '#32100654' : '#ff93404f', random(0.6, 1.95));
+        ctx.restore();
+      }
+      line(cap, linear(0, -94, 0, 74, '#ffaf48', '#f167183d', '#290c0636', '#120503b0'), 10);
+      line(cap, linear(0, -88, 0, 18, '#fff49d', '#ff8b3280'), 3);
+      paint('M-102 -4 Q-87 -80 -14 -87 C-31 -78 -52 -77 -66 -57 Q-94 -36 -102 -4', '#ffba529c');
+      paint('M-94 -24 Q-73 -78 -25 -84 L-58 -69 Q-85 -46 -94 -24', '#ffe699cd');
+      paint('M-79 -43 Q-71 -61 -53 -63 L-60 -57 L-64 -56 Q-73 -44 -79 -43', '#ffffce');
+      paint('M19 -86 Q64 -80 83 -46 Q52 -74 19 -86', '#ffbb6cbc');
+      paint('M-85 27 Q-74 52 -34 59 C-66 58 -78 49 -85 27', '#ef883382');
+      paint('M43 60 Q88 49 99 12 Q89 42 61 52Z', '#ffae4e55');
+      starCut(starAngle);
+      glow(-69, -41, 34, 29, '#ffbd5655', '#ff883000');
+      dot(-74, -41, 6.4, 2.6, '#fffadcdd', -0.92);
+      dot(-80, -30, 3.4, 1.4, '#fff4b8', -0.78);
+      dot(-63, -47, 2.4, 1.6, '#fff4b8', -0.7);
+      droplet(65, 19, 5.5, 0.92);
+      for (let index = 0; index < 34; index++) {
+        const turn = random(0, tau), dist = random(78, 99);
+        droplet(Math.cos(turn) * dist, Math.sin(turn) * dist * 0.78 - 5, random(0.6, 3));
+      }
+    });
+    ctx.restore();
+  }
+
+  function tofuFace(px, py, acrossX, acrossY, downX, downY, side) {
+    local(px, py);
+    ctx.transform(acrossX / 100, acrossY / 100, downX / 100, downY / 100, 0, 0);
+    const colors = {
+      top: ['#ffdc85', '#ffae32', '#fc9b20', '#ffd659'],
+      left: ['#f39320', '#ffdf8b', '#fff4b6', '#fcb444', '#ac3408'],
+      right: ['#a43706', '#e7831f', '#ffb548', '#c55508', '#791500']
+    };
+    const face = cut([[0, 4], [4, 0], [97, 0], [100, 5], [100, 97], [97, 100], [3, 100], [0, 96]], 1.23);
+    paint(face, linear(9, -1, 28, 102, ...colors[side]), '#973805', 3.6);
+    clipped(face, () => {
+      for (let index = 0; index < 620; index++) {
+        const across = random(0, 100), down = random(0, 100);
+        const edge = Math.min(across, 100 - across, down, 100 - down);
+        const burnt = random() < 0.25 + 0.56 * clamp(1 - edge / 15);
+        const size = random(0.25, 2.95);
+        const color = burnt ? (edge < 9 ? '#bf480762' : '#ac340f44') : '#fff4ab51';
+        dot(across, down, size, size * random(0.35, 1.51), color, random(0, pi));
+      }
+      if (side === 'top') {
+        for (const across of [19, 49, 78]) {
+          local(across, 49, random(-0.16, 0.07));
+          glow(0, 0, 18, 66, '#882409d9', '#ae30078e', '#d3570800');
+          for (let index = 0; index < 160; index++) {
+            const offset = random(-1, 1) * random(3, 15);
+            dot(offset, random(-45, 46), random(0.3, 4.1), random(1, 6),
+              random() > 0.33 ? '#83200651' : '#ef561971', random(-0.69, 0.69));
+          }
+          ctx.restore();
+        }
+        line(face, '#fcb43ab5', 6);
+        line(face, '#ffe797', 3.3);
+        line('M3 3 L96 3 M4 5 L4 91', '#fffcca', 2.5);
+      } else {
+        for (let index = 0; index < 44; index++) {
+          const across = random(0, 100), down = random(4, 97), size = random(0.5, 2.4);
+          dot(across, down + size * 0.49, size, size * 0.75, '#fffcc9b0');
+          dot(across, down, size, size * 0.7, '#9e2b0879');
+        }
+        line('M2 0 L2 85 M98 0 L98 75', '#fff3ad7f', 3.8);
+        line('M9 97 L85 97', '#ff9824', 2.9);
+      }
+    });
+    ctx.restore();
+  }
+
+  function tofu(px, py, ax, ay, bx, by, sx, sy) {
+    glow(px + (ax + bx) / 2, py + by * 0.6 + sy, 107, 47, '#491404e8', '#7321058a', '#52150000');
+    tofuFace(px, py, bx, by, sx, sy, 'left');
+    tofuFace(px + bx, py + by, ax, ay, sx, sy, 'right');
+    tofuFace(px, py, ax, ay, bx, by, 'top');
+  }
+
+  function kernel(px, py, angle, size) {
+    local(px, py, angle, size, size * random(0.92, 1.12));
+    dot(1.2, 5, 15, 10, '#741e00be');
+    const corn = paint('M-13 -6 Q-12 -13 -2 -12 C7 -12 14 -10 14 -4 Q14 9 7 11 Q-7 14 -11 6Z',
+      radial(-4, -9, 24, '#ffffbd', '#ffe639', '#ffcc00', '#f79400', '#da5006'), '#aa3802', 1.3);
+    clipped(corn, () => {
+      paint('M-13 1 Q-13 -13 -2 -12 L11 -8 Q-6 -8 -13 1', '#fffdbc');
+      paint('M-12 0 Q-1 7 14 -4 Q14 8 6 13 L-8 11Z', '#ff990439');
+      line('M8 2 Q10 3 7 8', '#fff37f79', 1.8);
+      dot(-4, -6, random(2.6, 6), 1.7, '#fffed5d9', -0.25);
+    });
+    ctx.restore();
+  }
+
+  function sweetcorn() {
+    glow(-226, 68, 144, 63, '#752206ed', '#c3470066', '#e4510000');
+    const kernels = [
+      [-264, 27], [-232, 19], [-205, 12], [-183, 23], [-155, 20], [-288, 40], [-257, 42],
+      [-237, 35], [-210, 35], [-187, 46], [-163, 40], [-140, 38], [-310, 53], [-281, 60],
+      [-251, 63], [-222, 58], [-198, 67], [-170, 61], [-142, 67], [-263, 80], [-233, 85],
+      [-209, 89], [-184, 85], [-157, 91], [-249, 49], [-204, 51], [-221, 27], [-180, 38]
+    ];
+    for (const [px, py] of kernels) kernel(px, py, random(-1, 1.25), random(0.91, 1.23));
+    kernel(-309, 83, 0.5, 0.87);
+    kernel(-125, 113, 0.21, 0.84);
+    kernel(305, 79, -0.41, 0.94);
+  }
+
+  function sesame(px, py, angle, size, black = false) {
+    local(px, py, angle, size);
+    dot(0.5, 1.1, 5.8, 2.7, '#35090199');
+    paint('M-5 0 Q-5 -3 0 -2.5 Q4 -2 5.7 0 Q3 2.8 -1 2.4 Q-5 2 -5 0Z',
+      linear(0, -2.7, 0, 2.7, ...(black ? ['#836248', '#301819', '#130b09'] : ['#fffdd8', '#ffe9ac', '#e49640'])));
+    dot(-1, -1, 2.9, 0.57, black ? '#dba06a6b' : '#ffffe4b3');
+    ctx.restore();
+  }
+
+  const rings = [
+    ['#0c5919', '#69b816', '#216914', '#04290f', '#edff7e', '#8adb14', '#b1ed14'],
+    ['#02391a', '#3c8e18', '#105c0d', '#042b18', '#c1f75b', '#6cc914', '#4a9308'],
+    ['#538314', '#a4d325', '#6db31e', '#23661a', '#ffffc3', '#daff65', '#91c621'],
+    ['#960501', '#ff3009', '#c10a04', '#610308', '#ffd467', '#ff6313', '#ff1605']
+  ];
+
+  function slice(px, py, angle, size, type, squash = 1) {
+    const colors = rings[type], chili = type === 3;
+    const depth = chili ? 8 : random(5.5, 12);
+    const hole = chili ? 11 : random(11.5, 15.4);
+    glow(px + 1, py + depth * size * 0.66, 31 * size, 19 * size, '#180900bc', '#37090000');
+    local(px, py, angle, size, size * squash);
+    const bottom = `M-20 0 C-20 16 20 16 20 0 V${depth} c0 16 -40 16 -40 0Z`;
+    paint(bottom, linear(-20, 0, 20, 0, colors[0], colors[1], colors[2], colors[3]), colors[3], 1.3);
+    line(`M-16 9 v${depth * 0.58}`, '#fff78570', 1.7);
+    const ring = ellipse(0, 0, 20, 12);
+    ring.moveTo(hole, 0);
+    ring.ellipse(0, 0, hole, hole * 0.55, 0, 0, -tau, true);
+    paint(ring, linear(-8, -10, 12, 12, colors[4], colors[5], colors[6], colors[4]), colors[0], 1);
+    const middle = ellipse(0, 0, hole, hole * 0.55);
+    clipped(middle, () => {
+      paint(middle, '#260a005c');
+      paint(`M-18 ${depth} C-17 ${depth - 10.5} 17 ${depth - 10.5} 18 ${depth} V-14 H-18Z`,
+        linear(0, -9, 0, 4, colors[3], colors[2], colors[1]));
+    });
+    paint('M-19 0 Q-18 -11 0 -11 Q-12 -10 -17 -3Z', '#ffffc7');
+    dot(-7, 9, 3.5, 0.98, '#ffffc3af', 0.25);
+    if (chili) {
+      paint('M-13 -1 Q-8 -6 -1 -6 L-4 2 Q-10 0 -12 4Z', '#ffce72');
+      sesame(-5, -1, -0.7, 0.7);
+      sesame(8, 3, 1.4, 0.57);
+    }
+    ctx.restore();
+  }
+
+  function chiliSilk() {
+    const threads = [
+      'M-43 -7 C-18 -35 57 -71 34 -82 Q29 -84 22 -72',
+      'M-14 -4 C-3 -29 -75 -50 -52 -84 Q-47 -92 -31 -95',
+      'M-64 -17 Q-8 -68 53 -43 Q65 -36 38 -28',
+      'M-68 -66 C-49 -44 0 -69 19 -25 Q24 -16 17 -9',
+      'M-51 -34 C-2 -23 -18 -96 48 -101',
+      'M-61 5 Q-22 -55 30 -56 Q64 -56 74 -78',
+      'M-39 -73 C-32 -48 22 -38 65 -18',
+      'M-71 -42 Q0 -10 21 -88'
+    ];
+    for (const thread of threads) {
+      const size = random(1.4, 2.5);
+      line(thread, '#750502', size + 0.92);
+      line(thread, linear(-40, 2, 20, -80, '#ab0803', '#ff3409', '#e61005', '#ff6514'), size);
+    }
+  }
+
+  function garnish() {
+    local(-3, -16, -0.065, 0.94);
+    glow(-5, 4, 128, 68, '#650901', '#912c04b9', '#be3c0000');
+    for (let index = 0; index < 62; index++) {
+      const turn = random(0, tau), reach = random(0.15, 1);
+      local(Math.cos(turn) * 99 * reach, Math.sin(turn) * 40 * reach - 7, random(-pi, pi));
+      const length = random(6, 22);
+      paint(`M-5 0 L-5 ${length} L5 ${length - 2} L4 -2Z`,
+        linear(-6, 0, 6, 0, '#28610b', '#77ce15', '#2b8f0f', '#0d4d06'), '#253b01', 1);
+      ctx.restore();
+    }
+    const scallions = [
+      [-74,-20,-0.65,0.94,1], [-34,-44,0.48,1.08,0], [5,-30,-0.35,1.08,1], [36,-30,0.18,0.85,0],
+      [66,-18,0.5,0.85,1], [87,1,-0.22,0.94,2], [-96,7,0.07,0.84,2], [-55,9,0.38,0.96,1],
+      [-15,14,-0.4,0.98,1], [11,7,0.85,1.05,0], [50,6,-0.39,1.13,0], [-71,-4,1.05,0.83,0],
+      [-25,-16,-0.62,1.04,2], [9,-14,0.36,0.84,2], [46,-12,-0.48,0.83,1], [-35,8,0.18,1.09,0],
+      [18,24,-0.29,1.02,1], [-15,-5,-0.45,1.19,1], [18,-11,-0.63,0.94,0], [-54,-21,0.05,0.91,0]
+    ];
+    for (const item of scallions) slice(...item, random(0.83, 1.28));
+    chiliSilk();
+    ctx.restore();
+    slice(-94, 51, 0.41, 1.18, 3);
+    slice(94, 5, -0.67, 1.35, 3, 1.12);
+    slice(77, 34, -0.11, 0.94, 3);
+    const scattered = [
+      [-365,47,0.23,0.84,0], [-324,68,-0.07,0.52,2], [-160,-7,0.74,0.74,1],
+      [-126,9,-0.6,0.61,1], [-61,110,0.09,0.75,0], [-16,134,0.48,0.49,2],
+      [113,87,-0.57,0.86,0], [181,105,0.24,0.7,2], [372,56,-0.23,0.91,1],
+      [312,-42,-0.58,0.74,0], [294,-34,0.16,0.62,1], [178,-81,0.49,0.58,0]
+    ];
+    for (const item of scattered) slice(...item, 0.84);
+    for (let index = 0; index < 90; index++) {
+      const px = random(-389, 389), py = random(-12, 151);
+      if (px * px / 166000 + py * py / 24200 > 1 || (py < 74 && px > 175)) continue;
+      if (random() < 0.55) {
+        sesame(px, py, random(0, pi), random(0.55, 1.06), random() < 0.35);
+      } else {
+        local(px, py, random(-pi, pi), random(0.38, 0.95));
+        paint('M-5 -2 L2 -4 L5 -1 L3 3 L-3 4Z', random() < 0.46 ? '#8b0502' : '#e81902');
+        line('M-4 -2 L1 -3', '#ff913e', 1.2);
+        ctx.restore();
+      }
+    }
+    for (const [px, py] of [[214,-94],[250,7],[336,-51],[-125,-78],[-338,4],[-34,66]]) {
+      for (let index = 0; index < 3; index++) {
+        sesame(px + random(-17, 19), py + random(-10, 10), random(-1.5, 1.6), random(0.62, 1.08), px > 0);
+      }
+    }
+  }
+
+  function shallows() {
+    paint('M199 56 Q211 70 232 74 Q275 72 318 63 L322 72 L231 95Z',
+      linear(234, 66, 236, 96, '#ce330848', '#df510afc', '#b12402a8'));
+    paint('M290 31 Q339 32 367 16 L344 46Z', '#bb37089c');
+    glow(242, 84, 85, 25, '#ff7c0fb5', '#ff910000');
+    glow(-240, 96, 136, 22, '#ffae197a', '#ffae1b00');
+    glow(-325, 35, 82, 28, '#ff89126e', '#ffa91900');
+    const edges = [
+      [196,56, 211,69, 233,77, 276,73, 308,68, 316,63],
+      [305,35, 328,37, 345,34, 366,16],
+      [-378,5, -359,26, -321,37, -298,39],
+      [-284,73, -275,84, -257,94, -225,100, -199,99],
+      [110,119, 128,124, 154,117, 175,110],
+      [-26,117, -3,123, 17,122, 34,119]
+    ];
+    for (const points of edges) {
+      const ripple = curve(points);
+      line(ripple, '#8b200384', 5.8);
+      line(ripple, '#ff931dce', 3.1);
+      ctx.save();
+      ctx.setLineDash([1, 7, 11, 5, 4, 17]);
+      line(ripple, '#fffac6', 1.85);
+      ctx.restore();
+    }
+  }
+
+  function paintDish() {
+    const quality = Math.min(innerWidth, innerHeight) * devicePixelRatio < 970 ? 1.5 : 2;
+    dish.width = 1080 * quality;
+    dish.height = 800 * quality;
+    ctx = dish.getContext('2d', { willReadFrequently: true });
+    ctx.setTransform(quality, 0, 0, quality, dish.width / 2, dish.height / 2);
+    ctx.lineCap = ctx.lineJoin = 'round';
+    seed = 432;
+    porcelain();
+    clipped(inside, broth);
+    clipped(opening, () => {
+      nori(-374, -156, -0.48, 154, 168);
+      nori(-266, -234, -0.172, 160, 185);
+      noodles();
+      glow(38, -23, 184, 102, '#411501db', '#3d240000');
+      choy(13, -31, -0.55, -0.96, 0.88);
+      choy(34, -36, 0.11, 1.14, 1.02);
+      choy(43, -23, 0.79, 1.01, 1.11);
+      chopstick(24, 21, 448, -333);
+      chopstick(34, 32, 496, -288);
+      shiitake(-198, -81, 1.04, -0.18, -0.38);
+      shiitake(-311, -21, 0.78, 0.3, -0.05);
+      tofu(141, -86, 81, -42, 56, 28, 8, 63);
+      tofu(259, -43, 34, -44, 85, 21, -4, 63);
+      strand([-195, 37, -160, 24, -114, -9, -85, -36, -36, -18, 18, -26, 54, -14, 94, -40, 141, -24, 163, 10, 208, 27], 14);
+      strand([-31, 2, 34, 35, 56, 31, 75, -9, 110, -22, 139, -5, 161, 28, 201, 19], 15);
+      strand([216, 31, 166, 41, 127, 10, 90, 10, 67, 40, 28, 52, -28, 34, -76, -13], 13);
+      strand([-156, 75, -119, 61, -80, 70, -51, 98, -12, 78, -22, 52, -62, 32, -108, 13, -90, -18, -36, 2], 13);
+      tofu(180, -5, 89, -21, 43, 43, 7, 51);
+      sweetcorn();
+      shallows();
+      garnish();
+    });
+    grain(10);
+  }
+
+  const mist = vapor.getContext('2d', { willReadFrequently: true });
+  const cols = vapor.width, rows = vapor.height;
+  const clouds = mist.createImageData(cols, rows);
+  const densityMap = new Float32Array(cols * rows);
+  const haze = new Float32Array(cols * rows);
+  const blurBuffer = new Float32Array(cols * rows);
+  const lightMap = new Float32Array(cols * rows);
+  const pointer = { px: 0, py: 0, targetX: 0, targetY: 0, active: false, energy: 0, gust: 0 };
+  const touch = { px: 0, py: 0, start: -10 };
+  let time = 0, stretch = 1;
+
+  function steamMask() {
+    mist.clearRect(0, 0, cols, rows);
+    mist.drawImage(dish, cols / 2 - 270, 240 - 200 / stretch, 540, 400 / stretch);
+    const cover = mist.getImageData(0, 0, cols, rows).data;
+    for (let index = 0; index < lightMap.length; index++) {
+      const row = Math.floor(index / cols), col = index % cols;
+      const edge = clamp(Math.min(row, rows - row, col, cols - col) / 24);
+      lightMap[index] = edge * (1 - 0.59 * cover[index * 4 + 3] / 255);
+    }
+  }
+
+  function diffuse(input, output, radius) {
+    const factor = 1 / (radius * 2 + 1);
+    for (let row = 0; row < rows; row++) {
+      let sum = 0;
+      const offset = row * cols;
+      for (let col = -radius; col < cols; col++) {
+        if (col + radius < cols) sum += input[offset + col + radius];
+        if (col > radius) sum -= input[offset + col - radius - 1];
+        if (col >= 0) blurBuffer[offset + col] = sum * factor;
+      }
+    }
+    for (let col = 0; col < cols; col++) {
+      let sum = 0;
+      for (let row = -radius; row < rows; row++) {
+        if (row + radius < rows) sum += blurBuffer[(row + radius) * cols + col];
+        if (row > radius) sum -= blurBuffer[(row - radius - 1) * cols + col];
+        if (row >= 0) output[row * cols + col] = sum * factor;
+      }
+    }
+  }
+
+  function plume(source, base, reach, breadth, lean, phase, strength, speed) {
+    const travel = time * speed;
+    const driftRate = 0.019 + Math.cos(phase) * 0.004;
+    const curlRate = 0.027 - Math.sin(phase) * 0.006;
+    for (let level = 0; level < reach; level += 2.75) {
+      const age = level / reach;
+      const flow = level - travel;
+      const wave = flow * driftRate + phase;
+      const roll = flow * curlRate - phase * 1.6;
+      const width = breadth * (16 + 58 * age) * (1 + 0.23 * Math.sin(roll * 0.7));
+      const altitude = level + base;
+      let weight = strength * 1.53 * clamp(age * 3.1) * clamp((1 - age) * 2.15);
+      const drift = Math.sin(wave + time * 0.14) + 0.38 * Math.sin(roll - time * 0.21);
+      let center = source + lean * age + drift * (8 + age * 34) * breadth;
+      const dx = center - pointer.px, dy = -altitude * stretch - pointer.py;
+      const pressure = clamp(1 - (dx * dx + dy * dy) / 61500);
+      center += (dx * 1.08 + pointer.gust * 116) * pointer.energy * pressure * pressure;
+      const since = time - touch.start;
+      if (since < 3) {
+        const distance = center - touch.px;
+        const rise = altitude + touch.py / stretch - since * 155;
+        const puff = clamp(1 - (distance * distance + rise * rise) / 96000) * Math.sin(pi * since / 3);
+        center += distance * puff * 0.55;
+        weight *= 1 + 1.34 * puff;
+      }
+      const twist = 0.72 * Math.sin(roll * 0.64 + time * 0.31);
+      for (let strip = -23; strip <= 23; strip++) {
+        const side = strip / 24;
+        const fold = wave * 1.19 - 2.6 * side;
+        const curl = roll + 2.43 * side + twist;
+        const across = width * (side * 0.87 + 0.58 * Math.sin(fold) + 0.37 * Math.sin(curl));
+        const along = width * (0.18 * Math.cos(fold) + 0.16 * Math.cos(curl));
+        const swirl = noise((center + across) * 0.022 + time * 0.18, (flow + along) * 0.022);
+        const detail = noise(across * 0.061 - time * 0.45, (flow + along) * 0.057);
+        const px = cols / 2 + (center + across + swirl * 9.5 + detail * 2.6) * 0.5;
+        const py = 240 - (altitude + along - swirl * 10 + detail * 1.6) * 0.5;
+        if (px < 1 || px >= cols - 1 || py < 1 || py >= rows - 1) continue;
+        const left = Math.floor(px), top = Math.floor(py);
+        const fracX = px - left, fracY = py - top;
+        const pos = left + top * cols;
+        const amount = weight * (1 - side * side) * (1 + detail * 0.28);
+        densityMap[pos] += amount * (1 - fracX) * (1 - fracY);
+        densityMap[pos + 1] += amount * fracX * (1 - fracY);
+        densityMap[pos + cols] += amount * (1 - fracX) * fracY;
+        densityMap[pos + cols + 1] += amount * fracX * fracY;
+      }
+    }
+  }
+
+  function steam() {
+    densityMap.fill(0);
+    plume(-325, -32, 322, 0.64, -12, 1.1, 0.29, 46);
+    plume(-216, 8, 389, 1.12, 26, 4.7, 0.85, 51);
+    plume(-117, -64, 331, 0.65, -27, 3.4, 0.63, 42);
+    plume(-69, -16, 482, 1.28, 41, 0.97, 1.6, 58);
+    plume(39, 54, 401, 1.03, 82, 2.33, 1.02, 47);
+    plume(108, -43, 299, 0.66, -14, 0.9, 0.54, 37);
+    plume(176, -32, 412, 1.05, 40, 4.5, 0.66, 50);
+    plume(326, 6, 291, 0.65, 36, 2.1, 0.31, 49);
+    diffuse(densityMap, densityMap, 2);
+    diffuse(densityMap, haze, 4);
+    diffuse(haze, haze, 6);
+    const pixels = clouds.data;
+    for (let index = 0; index < densityMap.length; index++) {
+      const value = densityMap[index] * 0.68 + haze[index] * 0.77;
+      const brightness = value / (3.02 + value);
+      pixels[index * 4] = 255;
+      pixels[index * 4 + 1] = 190 + 79 * brightness;
+      pixels[index * 4 + 2] = 140 + 117 * brightness;
+      pixels[index * 4 + 3] = 255 * lightMap[index] * brightness;
+    }
+    mist.putImageData(clouds, 0, 0);
+  }
+
+  seed = 674;
+  const sparks = Array.from({ length: 116 }, () => ({
+    across: random(-932, 932), phase: random(), speed: random(13, 44), sway: random(8, 50),
+    radius: 0.6 + 2.6 * random() ** 2, light: random(0.31, 1), turn: random(0, tau)
+  }));
+  const bubbles = Array.from({ length: 28 }, (_, index) => ({
+    turn: (index + random()) * pi / 28, spread: random(0.91, 0.99), speed: random(0.13, 0.29),
+    shift: random(), size: random(3.5, 9.5)
+  }));
+
+  function firelight() {
+    const flicker = 0.86 + Math.sin(time * 1.27) * 0.09 + Math.sin(time * 2.31) * 0.05;
+    ctx.globalAlpha = flicker;
+    glow(-426, -79, 257, 244, '#ff832338', '#ff691200');
+    glow(391, -37, 183, 168, '#ff99232c', '#ff691200');
+    glow(-48, -221, 294, 222, '#ff982116', '#ff691200');
+    const distance = 510 * stretch + 195;
+    for (const spark of sparks) {
+      const progress = (spark.phase + time * spark.speed / distance) % 1;
+      const py = 195 - distance * progress;
+      const turn = spark.turn + time * 0.58;
+      const px = spark.across + Math.sin(turn) * spark.sway - pointer.px * pointer.energy * 0.02;
+      const clear = clamp((Math.hypot(px / 452, Math.min(py, 0) / 255) - 0.72) * 3, 0.06, 1);
+      const pulse = 0.67 + 0.33 * Math.sin(turn * 3 + spark.turn);
+      ctx.globalAlpha = clear * spark.light * pulse * clamp(Math.min(progress, 1 - progress) * 5);
+      const size = spark.radius;
+      if (size > 1.55) glow(px, py, size * 5.9, size * 5.9, '#ff7b21c4', '#ff4f0026', '#fc460000');
+      dot(px, py, size, size * 0.67, '#ffae45', Math.cos(turn) - 0.85);
+      dot(px, py, size * 0.64, size * 0.44, '#fff5b5', Math.cos(turn) - 0.85);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function simmer() {
+    clipped(inside, () => {
+      for (const bubble of bubbles) {
+        const cycle = (bubble.shift + time * bubble.speed) % 1;
+        const px = Math.cos(bubble.turn) * 432 * bubble.spread;
+        const py = Math.sin(bubble.turn) * 147 * bubble.spread + 12;
+        const shimmer = Math.pow(0.5 + Math.sin(cycle * 2 * tau) * 0.5, 4);
+        ctx.globalAlpha = 0.3 + shimmer * 0.7;
+        glow(px, py, 28, 11, '#ffba29a0', '#ff8c0000');
+        dot(px, py, 2 + shimmer * 8, 1.3, '#ffed9a', -Math.cos(bubble.turn) * 0.46);
+        if (cycle < 0.36) {
+          const size = bubble.size * (0.18 + 0.82 * cycle / 0.36);
+          ctx.globalAlpha = clamp(cycle * 10);
+          line(ellipse(px, py, size, size * 0.57), '#fffdbd84', 1.3);
+          droplet(px, py, size, 0.58);
+        } else if (cycle < 0.54) {
+          const progress = (cycle - 0.36) / 0.18;
+          const size = bubble.size * (1 + progress * 2.3);
+          ctx.globalAlpha = 0.73 * (1 - progress);
+          line(ellipse(px, py, size, size * 0.4), '#ffdf90', 1.3);
+        }
+      }
+    });
+  }
+
+  function reflections(across) {
+    const highlightX = 375 * across;
+    const highlightY = Math.sqrt(1 - (highlightX / 461) ** 2) * 192;
+    const gleam = 0.7 + Math.sin(time * 1.49) * 0.18 + Math.sin(time * 0.88) * 0.12;
+    ctx.globalAlpha = gleam;
+    glow(-252, 161, 92, 26, '#ffaf423b', '#ffbd3d00');
+    glow(-403, -77, 70, 59, '#ffb65c3a', '#ffae4300');
+    ctx.globalAlpha = pointer.energy;
+    if (pointer.energy > 0.005) {
+      clipped(shell, () => {
+        clipped('M-462 0 A462 184 0 0 0 462 0 V380 H-462Z', () => {
+          glow(highlightX, highlightY, 175, 184, '#ffd58f43', '#b8946d19', '#bb844900');
+        });
+      });
+      local(highlightX, highlightY, -across * 0.35);
+      glow(0, 0, 89, 16, '#ffdd857a', '#ff890000');
+      ctx.restore();
+      glow(pointer.px, pointer.py, 188, 166, '#ffae541c', '#ff8c0c00');
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function paintAir() {
+    const ratio = air.width / width;
+    ctx = air.getContext('2d');
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, air.width, air.height);
+    ctx.setTransform(ratio * unit, 0, 0, ratio * vertical, ratio * originX, ratio * originY);
+    firelight();
+    const across = clamp(pointer.px * unit * 2 / width, -1, 1) * pointer.energy;
+    const down = clamp(pointer.py * vertical * 2 / height, -1, 1) * pointer.energy;
+    const skew = -0.013 * across, scale = 1 - down * 0.027;
+    const shift = 5 * across, lift = 2.5 * down;
+    const transform = `matrix(1,0,${skew},${scale},${shift * unit},${lift * vertical})`;
+    dish.style.transform = vapor.style.transform = transform;
+    ctx.translate(0, 336);
+    ctx.transform(1, 0, skew * vertical / unit, scale, shift, lift);
+    ctx.translate(0, -336);
+    simmer();
+    reflections(across);
+  }
+
+  let roomTimer;
+  function resize() {
+    const resizing = width !== undefined;
+    width = Math.max(1, window.innerWidth);
+    height = Math.max(1, window.innerHeight);
+    unit = Math.min(width / 1040, height / 970);
+    vertical = unit * (1 + clamp(1 - width / height) * 0.16);
+    originX = width * 0.5 - 7 * unit;
+    originY = height * (0.495 + clamp(1 - width / height) * 0.1);
+    const density = Math.min(devicePixelRatio || 1, 2, 2300 / Math.max(width, height));
+    const refreshRoom = () => {
+      room.width = Math.round(width * density);
+      room.height = Math.round(height * density);
+      paintRoom();
+    };
+    clearTimeout(roomTimer);
+    if (resizing) roomTimer = setTimeout(refreshRoom, 80);
+    else refreshRoom();
+    air.width = Math.round(width * Math.min(1.5, density));
+    air.height = Math.round(height * Math.min(1.5, density));
+    dish.style.width = 1080 * unit + 'px';
+    dish.style.height = 800 * vertical + 'px';
+    dish.style.left = originX - 540 * unit + 'px';
+    dish.style.top = originY - 400 * vertical + 'px';
+    stretch = clamp(height * 0.49 / vertical / 485, 1, 1.78);
+    vapor.style.width = 920 * unit + 'px';
+    vapor.style.height = 540 * vertical * stretch + 'px';
+    vapor.style.left = originX - 460 * unit + 'px';
+    vapor.style.top = originY - 480 * vertical * stretch + 'px';
+    vapor.style.transformOrigin = `50% ${(480 * stretch + 336) * vertical}px`;
+    steamMask();
+    steam();
+    paintAir();
+  }
+
+  function track(event) {
+    if (reduceMotion.matches || !event.isPrimary) return;
+    pointer.targetX = (event.clientX - originX) / unit;
+    pointer.targetY = (event.clientY - originY) / vertical;
+    if (pointer.energy < 0.01) {
+      pointer.px = pointer.targetX;
+      pointer.py = pointer.targetY;
+    }
+    pointer.active = true;
+    if (event.type === 'pointerdown') {
+      touch.px = pointer.targetX;
+      touch.py = pointer.targetY;
+      touch.start = time;
+    }
+  }
+
+  function release() {
+    pointer.active = false;
+  }
+
+  let frame, previous = 0, lastSteam = 0;
+  function animate(now) {
+    const delta = clamp((now - previous) * 0.001, 0, 0.08);
+    previous = Math.max(previous, now);
+    time += delta;
+    const follow = 1 - Math.exp(-delta * 8);
+    pointer.energy = mix(pointer.energy, pointer.active ? 1 : 0, follow);
+    pointer.gust = mix(pointer.gust, clamp((pointer.targetX - pointer.px) / 180, -1, 1), follow * 0.6);
+    pointer.px = mix(pointer.px, pointer.targetX, follow);
+    pointer.py = mix(pointer.py, pointer.targetY, follow);
+    if (now - lastSteam >= 32) {
+      steam();
+      lastSteam = Math.max(now - 15, lastSteam + 1000 / 30);
+    }
+    paintAir();
+    frame = requestAnimationFrame(animate);
+  }
+
+  function motion() {
+    cancelAnimationFrame(frame);
+    if (reduceMotion.matches) {
+      time = 0;
+      touch.start = -10;
+      release();
+      pointer.energy = pointer.gust = 0;
+      steam();
+      paintAir();
+    } else if (!document.hidden) {
+      previous = lastSteam = performance.now();
+      frame = requestAnimationFrame(animate);
+    }
+  }
+
+  paintDish();
+  resize();
+  if (!reduceMotion.matches) motion();
+  window.addEventListener('pointermove', track, { passive: true });
+  window.addEventListener('pointerdown', track, { passive: true });
+  window.addEventListener('pointerup', event => { if (event.pointerType !== 'mouse') release(); });
+  document.documentElement.addEventListener('pointerleave', release);
+  window.addEventListener('pointercancel', release);
+  window.addEventListener('blur', release);
+  reduceMotion.addEventListener('change', motion);
+  document.addEventListener('visibilitychange', motion);
+  window.addEventListener('resize', resize);
+})();
+</script>
+</body>
+</html>

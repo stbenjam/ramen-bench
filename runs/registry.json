@@ -32,6 +32,7 @@
     "anthropic/opus-5/high/run.json",
     "anthropic/opus-5/medium/run.json",
     "anthropic/opus-5/low/run.json",
+    "openai/gpt-6.3-astra/max/run.json",
     "openai/gpt-6.3-astra/xhigh/run.json",
     "openai/gpt-6.3-astra/high/run.json",
     "openai/gpt-6.3-astra/medium/run.json",

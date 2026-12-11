@@ -122,6 +122,10 @@
       "reward": 1,
       "violations": []
     },
+    "openai/gpt-6.3-astra/max": {
+      "reward": 1,
+      "violations": []
+    },
     "openai/gpt-6.3-astra/xhigh": {
       "reward": 1,
       "violations": []
