@@ -1,11 +1,15 @@
 [dataset]
 name = "stbenjam/ramen-bench"
-version = "1.0.0"
-description = "Creative-coding task for vegan ramen in well-formed, standalone, code-drawn HTML."
+version = "1.1.0"
+description = "Creative-coding tasks for vegan ramen in well-formed, standalone, code-drawn HTML."
 authors = []
 keywords = [ "creative-coding", "html",]
 
 [[tasks]]
 name = "stbenjam/ramen"
 digest = "sha256:b042d594a3267d4fbfddd93f673eded2cf582adab45765f3a55711b004ca5c13"
+
+[[tasks]]
+name = "stbenjam/instant-ramen"
+digest = "sha256:76d7634ccaae58d6cee9fbc4fc3476500b0bb9730d9df5ca1ec97596a052d59a"
 
