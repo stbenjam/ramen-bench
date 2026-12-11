@@ -1,0 +1,11 @@
+[dataset]
+name = "stbenjam/instant-ramen-bench"
+version = "1.0.0"
+description = "Creative-coding task for vegan instant ramen in well-formed, standalone, code-drawn HTML."
+authors = []
+keywords = [ "creative-coding", "html",]
+
+[[tasks]]
+name = "stbenjam/instant-ramen"
+digest = "sha256:76d7634ccaae58d6cee9fbc4fc3476500b0bb9730d9df5ca1ec97596a052d59a"
+

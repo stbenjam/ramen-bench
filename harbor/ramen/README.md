@@ -11,3 +11,5 @@ The verifier uses [Reward Kit](https://pypi.org/project/harbor-rewardkit/) and w
 | `self_drawn` | No embedded raster images |
 
 `solution/solve.sh` writes a reference bowl that passes every check.
+
+For the instant-noodle version, see [`stbenjam/instant-ramen`](../../instant-ramen/tasks/instant-ramen/) in the Instant Ramen Bench dataset.
