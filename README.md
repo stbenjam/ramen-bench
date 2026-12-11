@@ -9,7 +9,7 @@ harbor run -d stbenjam/ramen-bench -a claude-code -m anthropic/claude-fable-5-2 
   --ak reasoning_effort=high
 ```
 
-The [`stbenjam/ramen-bench`](https://hub.harborframework.com/datasets/stbenjam/ramen-bench) dataset on Harbor Hub (source in [`harbor/`](harbor/)) checks that each page is well-formed, standalone, and drawn with code, and awards reward 1.0 or 0.0. For Claude Code on a subscription, set `CLAUDE_CODE_OAUTH_TOKEN` to a token from `claude setup-token`. After editing the task in `harbor/ramen/`, run `harbor sync harbor` before publishing.
+The [`stbenjam/ramen-bench`](https://hub.harborframework.com/datasets/stbenjam/ramen-bench) dataset on Harbor Hub (source in [`harbor/`](harbor/)) checks that each page is well-formed, standalone, and drawn with code, and awards reward 1.0 or 0.0. For Claude Code on a subscription, set `CLAUDE_CODE_OAUTH_TOKEN` to a token from `claude setup-token`. After adding or editing a task in `harbor/`, run `harbor sync harbor` before publishing.
 
 ## Import a run
 
