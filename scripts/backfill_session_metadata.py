@@ -48,6 +48,7 @@ CURRENT_PROMPT = (ROOT / "PROMPT.md").read_text().strip()
 BENCHMARK_PROMPTS = (CURRENT_PROMPT, PROMPT)
 
 DISPLAY_NAMES = {
+    "gpt-6.3-astra": "GPT 6.3 Astra",
     "glm-5.4": "GLM-5.4",
     "ergo-1.0": "Ergo 1.0",
     "qwen3.8-27b": "Qwen3.8 27B",

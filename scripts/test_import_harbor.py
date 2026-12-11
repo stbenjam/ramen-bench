@@ -153,6 +153,15 @@ class ListPriceTest(unittest.TestCase):
         self.assertAlmostEqual(cost["total"], 0.6 + 0.12 + 1.5)
         self.assertNotIn("longContextRequests", evidence)
 
+    def test_prices_cache_writes_at_a_published_write_rate(self):
+        steps = self.trajectory(self.step(100_000, 60_000, 10_000, writes=30_000))
+        cost, evidence = list_cost("openrouter/openai/gpt-6.3-astra", steps)
+        # 10K uncached at $8/M, 60K cached at $0.40/M, 30K written at $10/M, 10K out at $40/M.
+        self.assertAlmostEqual(cost["input"], 0.08)
+        self.assertAlmostEqual(cost["cacheCreationInput"], 0.3)
+        self.assertAlmostEqual(cost["total"], 0.08 + 0.024 + 0.3 + 0.4)
+        self.assertIn("cacheCreationInput", evidence["usdPerMillionTokens"])
+
     def test_unknown_model_cache_writes_or_missing_requests_stay_unpriced(self):
         self.assertIsNone(list_cost("unpriced", self.trajectory(self.step(1, 0, 1))))
         writes = self.trajectory(self.step(10, 0, 1, writes=5))

@@ -122,6 +122,28 @@
       "reward": 1,
       "violations": []
     },
+    "openai/gpt-6.3-astra/xhigh": {
+      "reward": 1,
+      "violations": []
+    },
+    "openai/gpt-6.3-astra/high": {
+      "reward": 1,
+      "violations": []
+    },
+    "openai/gpt-6.3-astra/medium": {
+      "reward": 0,
+      "violations": [
+        "Missing <head> element",
+        "Missing <body> element"
+      ]
+    },
+    "openai/gpt-6.3-astra/low": {
+      "reward": 0,
+      "violations": [
+        "Missing <head> element",
+        "Missing <body> element"
+      ]
+    },
     "openai/gpt-6.2-sol/max": {
       "reward": 1,
       "violations": []

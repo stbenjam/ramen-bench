@@ -1,0 +1,53 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Midnight ramen</title>
+<style>body{margin:0;background:radial-gradient(ellipse at 47% 43%,#633324,#26171a 43%,#090a0f 85%)}canvas{position:fixed;inset:0;width:100%;height:100%}#steam{filter:blur(3px)}</style>
+<canvas id="dish" role="img" aria-label="Steaming vegan ramen with mushrooms, tofu and greens"></canvas><canvas id="steam"></canvas>
+<script>
+const brush=dish.getContext('2d'),air=steam.getContext('2d');let seed,scale;
+function random(){return (seed=seed*16807%2147483647)/2147483647}
+function gradient(left,top,right,end,...colors){const grad=brush.createLinearGradient(left,top,right,end);colors.forEach((color,index)=>grad.addColorStop(index/(colors.length-1),color));return grad}
+function paint(shape,color,line,width){if(color){brush.fillStyle=color;brush.fill(shape)}if(line){brush.strokeStyle=line;brush.lineWidth=width;brush.stroke(shape)}return shape}
+function oval(left,top,rx,ry,color,line,width,angle=0){const shape=new Path2D();shape.ellipse(left,top,rx,ry,angle,0,Math.PI*2);return paint(shape,color,line,width)}
+function path(data,...style){return paint(new Path2D(data),...style)}
+function local(left,top,angle,draw){brush.save();brush.translate(left,top);brush.rotate(angle);draw();brush.restore()}
+function scatter(count,rx,ry,draw){while(count--){const angle=random()*6.28,radius=Math.sqrt(random());draw(rx*radius*Math.cos(angle),ry*radius*Math.sin(angle))}}
+function mushroom(left,top,angle){local(left,top,angle,()=>{
+oval(0,6,49,37,'#49120da0');oval(0,0,48,37,gradient(-9,-37,10,32,'#e59857','#933e20','#301217'),'#562113',2);
+scatter(140,44,33,(xx,yy)=>oval(xx,yy,random()*2,1,'#ffbc743d'));
+path('M-32 -15L-6 -10L-14 -31L0 -12L22 -26L8 -7L34 4L5 0L13 23L-2 2L-25 15L-10 -5Z','#ffda91','#b05b30',2);
+path('M-39 -12Q-32 -27 -14 -30',null,'#ffd18799',3)})}
+function tofu(left,top,angle){local(left,top,angle,()=>{
+path('M-29 -18H29V21L-20 30L-29 20Z','#ad4918');brush.clip(path('M-29 -18L18 -24L29 10L-21 18Z',gradient(0,-20,0,18,'#fff3b6','#e68b31'),'#ffcd68',3));scatter(300,36,30,(xx,yy)=>oval(xx,yy,random()*3,random()*2,random()<.6?'#9c380e66':'#fff3ae88'))})}
+function draw(){seed=471;const ratio=Math.min(devicePixelRatio,2);scale=Math.min(innerWidth/650,innerHeight/645,1.4)*ratio;
+for(const pen of [brush,air]){pen.canvas.width=innerWidth*ratio;pen.canvas.height=innerHeight*ratio;pen.setTransform(scale,0,0,scale,pen.canvas.width/2,pen.canvas.height/2);pen.lineCap=pen.lineJoin='round'}
+for(let radius=360;radius>80;radius-=5)oval(0,202,radius,radius*.17,'#02020b0c');
+oval(0,191,108,29,'#10131c','#75442f',2);
+brush.save();brush.clip(path('M-248 0C-234 116 -151 207 0 207S234 116 248 0Z',gradient(-248,0,248,0,'#99593b','#29414b','#132631','#0b121f','#090d17','#14202a','#82402a')));
+scatter(15000,315,266,(xx,yy)=>oval(xx,yy,random()*1.6,random(),random()<.5?'#9bded627':'#00071a55'));
+for(let row=0;row<38;row++)oval(0,row*3,250-row*1.9,112-row*.6,null,row===5?'#c18a51':row===7?'#8b633f':'#87a9ac10',row===5?2:1);
+brush.restore();oval(0,0,249,114,gradient(0,-110,0,110,'#ffc777','#673322','#1a2027','#ed9751'),'#ffca83',2);
+brush.save();brush.clip(oval(0,0,239,105,gradient(0,-105,0,-55,'#402023','#ab4923')));
+oval(0,22,244,104,gradient(0,-70,0,110,'#a5250d','#ff941a','#ba300d'));
+scatter(900,239,102,(xx,yy)=>oval(xx,yy,random()*6,random()*3,random()<.5?'#ffcf425f':'#970d0077'));
+for(let row=0;row<22;row++){let data=`M-240 ${row*6-58}`;for(let col=0;col<12;col++)data+=` q20 ${random()*65-32} 40 ${random()*16-8}`;
+path(data,null,'#9c3109',8);path(data,null,'#ffba42',6);path(data,null,'#ffe48b',2)}brush.restore();
+for(let sheet=0;sheet<3;sheet++)local(-134+sheet*47,-68-sheet*5,-.41+sheet*.23,()=>{
+brush.clip(path('M-41 -69L38 -69L39 26Q0 43 -41 27Z',gradient(-40,-68,15,22,'#435448','#192f2a','#0f171c'),'#586044',2));scatter(1200,65,100,(xx,yy)=>oval(xx,yy-16,random()*3,random()*5,random()<.5?'#bfd27520':'#020e1788'))});
+for(let leaf=0;leaf<7;leaf++)local(69,-9,-1.35+leaf*.25,()=>{
+brush.scale(1,.8+random()*.36);path('M0 0Q-10 -39 -24 -57C-49 -92 -17 -122 2 -114C30 -124 39 -78 20 -56Q9 -37 0 0',gradient(-22,-95,14,-43,'#a8cf37','#398122','#134722'),'#27441b',2);
+for(let vein=0;vein<5;vein++)path(`M-21 ${-94+vein*9}q18 11 21 24q6 -16 22 -25`,null,'#bbde4855',2);
+path('M-10 0Q-1 -54 0 -106Q5 -45 12 0Z',gradient(0,-92,0,0,'#84b432','#ffef9c'))});
+tofu(-154,-22,-.3);tofu(-99,-43,.25);tofu(-116,3,.12);mushroom(25,-50,.25);mushroom(103,-10,-.45);
+local(152,22,0,()=>scatter(44,44,23,(xx,yy)=>local(xx,yy,random()*3,()=>{brush.fillStyle=gradient(0,-7,0,7,'#fff69c','#ffcc0b','#dd6911');brush.beginPath();brush.roundRect(-8,-7,16,14,5);brush.fill();oval(-3,-4,3,1.5,'#fffbc3')})));
+local(-34,13,0,()=>scatter(65,60,27,(xx,yy)=>{const angle=random()*3;oval(xx,yy,10,6,'#325317','#143d16',4,angle);oval(xx,yy-2,10,6,null,random()<.5?'#95d844':'#41af38',4,angle);oval(xx,yy-3,8,5,null,'#dcf488',1.5,angle)}));
+scatter(108,199,78,(xx,yy)=>oval(xx,yy,3,1.4,random()<.4?'#521b15':'#fff2bd',null,0,random()*3));vapour()}
+let wind=0,target=0,clock=0;
+function vapour(){air.clearRect(-500,-310,1000,350);const tint=air.createLinearGradient(0,12,0,-278);tint.addColorStop(0,'#ffddb000');tint.addColorStop(.33,'#ffe2bc0c');tint.addColorStop(1,'#ffe7dc00');air.strokeStyle=tint;air.lineWidth=6;
+for(let plume=0;plume<6;plume++){const phase=clock+plume*4.3;for(let strand=0;strand<24;strand++){air.beginPath();for(let step=0;step<=60;step++){
+const fraction=step/60,offset=strand/23-.5;
+const xx=(plume-2.5)*44+wind*fraction*95+(10+fraction*24)*Math.sin(phase-fraction*9+offset*.9)+offset*(18+fraction*65)+13*Math.cos(phase*.65-fraction*15);
+air.lineTo(xx,14-290*fraction+12*Math.sin(plume*4))}air.stroke()}}}
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');let previous=0;
+function frame(now){if(reduced.matches)return;clock+=Math.min(50,now-previous)*.00085;wind+=(target-wind)*.045;vapour();previous=now;requestAnimationFrame(frame)}
+onpointermove=event=>target=event.clientX/innerWidth*2-1;document.onpointerleave=()=>target=0;
+reduced.onchange=()=>{if(!reduced.matches)requestAnimationFrame(frame)};onresize=draw;draw();requestAnimationFrame(frame);
+</script></html>

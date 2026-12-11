@@ -32,6 +32,10 @@
     "anthropic/opus-5/high/run.json",
     "anthropic/opus-5/medium/run.json",
     "anthropic/opus-5/low/run.json",
+    "openai/gpt-6.3-astra/xhigh/run.json",
+    "openai/gpt-6.3-astra/high/run.json",
+    "openai/gpt-6.3-astra/medium/run.json",
+    "openai/gpt-6.3-astra/low/run.json",
     "openai/gpt-6.2-sol/max/run.json",
     "openai/gpt-6.2-sol/xhigh/run.json",
     "openai/gpt-6.2-sol/high/run.json",
@@ -194,7 +198,8 @@
     "moonshotai/kimi-k3.1-pro": "2026-11-21T17:02:02.630552Z",
     "qwen/qwen3.8-27b": "2026-11-21T17:02:02.630664Z",
     "amazon/ergo-1.0": "2026-12-01T23:15:38.497735Z",
-    "z.ai/glm-5.4": "2026-12-04T20:10:35.446779Z"
+    "z.ai/glm-5.4": "2026-12-04T20:10:35.446779Z",
+    "openai/gpt-6.3-astra": "2026-12-11T19:32:42.670680Z"
   },
   "warnings": {
     "google/gemini-4-carbon/high": "This ramen has been reported to freeze or crash some browsers."

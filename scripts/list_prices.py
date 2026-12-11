@@ -8,6 +8,7 @@ OPENAI_SOURCE = "https://developers.openai.com/api/docs/pricing"
 # USD per million tokens, keyed by "<Harbor provider>/<provider model ID>". A tiered
 # model gives (short, long) context rates and the prompt size above which a request
 # is long; a flat model gives one rate per category and is priced from run totals.
+# A model with a single published cache-write rate lists it as cacheCreationInput.
 RATES = {
     "openai/gpt-6.2-sol": {
         "source": OPENAI_SOURCE,
@@ -36,9 +37,19 @@ RATES = {
         "output": "15",
     },
 }
+RATES["openrouter/openai/gpt-6.3-astra"] = {
+    "source": "https://openrouter.ai/openai/gpt-6.3-astra",
+    "asOf": "2026-12-11",
+    "tier": "OpenRouter",
+    "longContextAbove": 272_000,
+    "input": ("8", "16"),
+    "cachedInput": ("0.40", "0.80"),
+    "cacheCreationInput": ("10", "20"),
+    "output": ("40", "60"),
+}
 # Google publishes no API rate for Neon, so native Antigravity runs use OpenRouter's.
 RATES["gemini/gemini-4-neon"] = RATES["openrouter/google/gemini-4-neon"]
-CATEGORIES = ("input", "cachedInput", "output")
+CATEGORIES = ("input", "cachedInput", "cacheCreationInput", "output")
 MILLION = Decimal(1_000_000)
 
 
@@ -68,7 +79,8 @@ def list_cost(model: str, trajectory: dict) -> tuple[dict, dict] | None:
     """Return (cost, evidence), or None when the model or a token category is unpriced.
 
     ATIF prompt tokens include cached input, and completion tokens include reasoning.
-    Cache writes are left unpriced because their recorded duration tier is unknown.
+    Cache writes are priced only for models with a single published cache-write rate;
+    otherwise their duration tier is unknown and the run stays unpriced.
     """
     rates = RATES.get(model)
     if rates is None:
@@ -77,20 +89,24 @@ def list_cost(model: str, trajectory: dict) -> tuple[dict, dict] | None:
     metrics = requests(trajectory, tiered)
     if metrics is None:
         return None
-    amounts = dict.fromkeys(CATEGORIES, Decimal(0))
+    categories = [key for key in CATEGORIES if key in rates]
+    amounts = dict.fromkeys(categories, Decimal(0))
     long_requests = 0
     for request in metrics:
-        if (request.get("extra") or {}).get("cache_write_input_tokens"):
+        writes = (request.get("extra") or {}).get("cache_write_input_tokens") or 0
+        if writes and "cacheCreationInput" not in rates:
             return None
         prompt = request["prompt_tokens"]
         cached = request.get("cached_tokens") or 0
         tier = int(tiered and prompt > rates["longContextAbove"])
         long_requests += tier
         counts = {
-            "input": prompt - cached,
+            "input": prompt - cached - writes,
             "cachedInput": cached,
+            "cacheCreationInput": writes,
             "output": request["completion_tokens"],
         }
+        counts = {key: counts[key] for key in categories}
         for key, count in counts.items():
             rate = rates[key][tier] if tiered else rates[key]
             amounts[key] += count * Decimal(rate) / MILLION
@@ -108,7 +124,7 @@ def list_cost(model: str, trajectory: dict) -> tuple[dict, dict] | None:
             key: dict(zip(("short", "long"), rates[key], strict=True))
             if tiered
             else rates[key]
-            for key in CATEGORIES
+            for key in categories
         },
         "basis": "API-equivalent published list prices; not a recorded charge",
     }
