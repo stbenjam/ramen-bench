@@ -1,0 +1,2169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#050607">
+<title>Vegan Ramen</title>
+<style>
+  :root { color-scheme: dark; }
+  html, body {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    background: #050607;
+    overflow: hidden;
+  }
+  body {
+    position: fixed;
+    inset: 0;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #scene {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    background:
+      radial-gradient(ellipse at 50% 46%, #2b1810 0%, #110c0d 38%, #050608 78%);
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation: none !important;
+      transition: none !important;
+      scroll-behavior: auto !important;
+    }
+  }
+</style>
+</head>
+<body>
+<canvas id="scene" role="img" aria-label="A single steaming bowl of vegan ramen glowing warmly in a dark setting"></canvas>
+<script>
+(() => {
+  'use strict';
+
+  const canvas = document.getElementById('scene');
+  const ctx = canvas.getContext('2d', { alpha: false, desynchronized: true });
+  const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  const TAU = Math.PI * 2;
+  const PI = Math.PI;
+
+  // Bowl proportions in normalized bowl units (1 = half the bowl width).
+  const SHAPE = {
+    rimRx: 0.96,
+    rimRy: 0.39,
+    innerRx: 0.875,
+    innerRy: 0.345,
+    brothRx: 0.795,
+    brothRy: 0.282,
+    brothY: 0.055,
+    bodyBottom: 0.78
+  };
+
+  let W = 0, H = 0, DPR = 1;
+  let reduced = reducedMotionQuery.matches;
+  let scene = null;
+  let bgLayer = null;
+  let bowlLayer = null;
+  let rafId = 0;
+  let lastTs = 0;
+  let time = 0;
+  let running = false;
+  let frozenTime = 11.7;
+
+  const pointers = {
+    x: 0, y: 0, tx: 0, ty: 0,
+    vx: 0, vy: 0,
+    active: false, inside: false, energy: 0,
+    lastMoveTs: 0
+  };
+
+  const sprites = {};
+  const steamColumns = [];
+  const motes = [];
+  const glints = [];
+  const ripples = [];
+  const floaters = [];
+  let nextAmbientRipple = 1.8;
+
+  // ---------- small utilities ----------
+  function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function smoothstep(a, b, x) {
+    const t = clamp((x - a) / (b - a), 0, 1);
+    return t * t * (3 - 2 * t);
+  }
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a = (a + 0x6D2B79F5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function fract(x) { return x - Math.floor(x); }
+
+  // Catmull-Rom spline traced as cubic Beziers.
+  function traceSpline(g, pts) {
+    if (!pts.length) return;
+    g.beginPath();
+    g.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[Math.max(0, i - 1)];
+      const p1 = pts[i];
+      const p2 = pts[i + 1];
+      const p3 = pts[Math.min(pts.length - 1, i + 2)];
+      const c1x = p1[0] + (p2[0] - p0[0]) / 6;
+      const c1y = p1[1] + (p2[1] - p0[1]) / 6;
+      const c2x = p2[0] - (p3[0] - p1[0]) / 6;
+      const c2y = p2[1] - (p3[1] - p1[1]) / 6;
+      g.bezierCurveTo(c1x, c1y, c2x, c2y, p2[0], p2[1]);
+    }
+  }
+
+  function arcPoints(cx, cy, rx, ry, rot, a0, a1, n, wobble, phase) {
+    const pts = [];
+    const cr = Math.cos(rot), sr = Math.sin(rot);
+    for (let i = 0; i <= n; i++) {
+      const f = i / n;
+      const a = lerp(a0, a1, f);
+      const rr = 1 + Math.sin(a * 3.1 + phase) * wobble * (0.35 + 0.65 * f);
+      const x = Math.cos(a) * rx * rr;
+      const y = Math.sin(a) * ry * rr;
+      pts.push([cx + x * cr - y * sr, cy + x * sr + y * cr]);
+    }
+    return pts;
+  }
+
+  function makeSoftSprite(size, stops) {
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const g = c.getContext('2d');
+    const r = size / 2;
+    const grd = g.createRadialGradient(r, r, 0, r, r, r);
+    for (let i = 0; i < stops.length; i++) grd.addColorStop(stops[i][0], stops[i][1]);
+    g.fillStyle = grd;
+    g.fillRect(0, 0, size, size);
+    return c;
+  }
+
+  function buildSprites() {
+    sprites.steam = makeSoftSprite(128, [
+      [0.00, 'rgba(255,247,233,0.58)'],
+      [0.20, 'rgba(255,240,218,0.38)'],
+      [0.46, 'rgba(255,231,204,0.16)'],
+      [0.74, 'rgba(255,223,192,0.045)'],
+      [1.00, 'rgba(255,218,184,0)']
+    ]);
+    sprites.steamThin = makeSoftSprite(64, [
+      [0.00, 'rgba(255,249,238,0.66)'],
+      [0.24, 'rgba(255,240,220,0.34)'],
+      [0.58, 'rgba(255,228,199,0.09)'],
+      [1.00, 'rgba(255,222,190,0)']
+    ]);
+    sprites.glow = makeSoftSprite(256, [
+      [0.00, 'rgba(255,196,116,0.88)'],
+      [0.18, 'rgba(255,158,70,0.48)'],
+      [0.46, 'rgba(255,120,39,0.17)'],
+      [0.76, 'rgba(217,77,20,0.045)'],
+      [1.00, 'rgba(190,60,12,0)']
+    ]);
+    sprites.glint = makeSoftSprite(64, [
+      [0.00, 'rgba(255,253,240,1)'],
+      [0.14, 'rgba(255,246,207,0.88)'],
+      [0.35, 'rgba(255,207,125,0.28)'],
+      [0.68, 'rgba(255,165,70,0.06)'],
+      [1.00, 'rgba(255,150,50,0)']
+    ]);
+    sprites.mote = makeSoftSprite(48, [
+      [0.00, 'rgba(255,224,165,0.95)'],
+      [0.22, 'rgba(255,183,95,0.48)'],
+      [0.55, 'rgba(255,142,55,0.12)'],
+      [1.00, 'rgba(255,120,40,0)']
+    ]);
+  }
+
+  // ---------- layout ----------
+  function computeLayout() {
+    const r = Math.min(W * 0.375, H * 0.335, 430);
+    const cx = W * 0.5;
+    const cy = H * (H > W ? 0.555 : 0.535);
+    return { w: W, h: H, cx, cy, R: r };
+  }
+
+  function buildSteamAndParticles() {
+    steamColumns.length = 0;
+    motes.length = 0;
+    glints.length = 0;
+    ripples.length = 0;
+    floaters.length = 0;
+    const { cx, cy, R } = scene;
+    const rng = mulberry32(4061);
+
+    // Broad, soft columns of steam.
+    const colCount = 8;
+    for (let i = 0; i < colCount; i++) {
+      const u = -0.54 + (i / (colCount - 1)) * 1.08 + (rng() - 0.5) * 0.05;
+      const puffs = 15 + Math.floor(rng() * 5);
+      const col = {
+        u,
+        vStart: 0.01 + rng() * 0.16,
+        rise: R * (1.72 + rng() * 1.10),
+        speed: 0.072 + rng() * 0.040,
+        amp: R * (0.055 + rng() * 0.075),
+        phase: rng() * TAU,
+        freq: 4.2 + rng() * 2.2,
+        alpha: 0.132 + rng() * 0.072,
+        spread: R * 0.030,
+        puffs: []
+      };
+      for (let j = 0; j < puffs; j++) {
+        col.puffs.push({
+          offset: j / puffs + (rng() - 0.5) * 0.018,
+          sizeVar: 0.76 + rng() * 0.52,
+          phaseVar: rng() * TAU,
+          drift: (rng() - 0.5) * 0.09
+        });
+      }
+      steamColumns.push(col);
+    }
+
+    // Thin, defined curly wisps layered into the plume.
+    const thinCount = 5;
+    for (let i = 0; i < thinCount; i++) {
+      const u = -0.40 + (i / (thinCount - 1)) * 0.80 + (rng() - 0.5) * 0.12;
+      const puffs = 16;
+      const col = {
+        u,
+        vStart: 0.05 + rng() * 0.10,
+        rise: R * (1.85 + rng() * 0.95),
+        speed: 0.086 + rng() * 0.036,
+        amp: R * (0.09 + rng() * 0.09),
+        phase: rng() * TAU,
+        freq: 5.2 + rng() * 1.8,
+        alpha: 0.158 + rng() * 0.062,
+        spread: R * 0.018,
+        thin: true,
+        puffs: []
+      };
+      for (let j = 0; j < puffs; j++) {
+        col.puffs.push({
+          offset: j / puffs + (rng() - 0.5) * 0.012,
+          sizeVar: 0.72 + rng() * 0.48,
+          phaseVar: rng() * TAU,
+          drift: (rng() - 0.5) * 0.06
+        });
+      }
+      steamColumns.push(col);
+    }
+
+    // A few scallion rings that gently bob on the broth; removed from the static
+    // bowl pass and redrawn here so the garnish feels buoyant and alive.
+    const floaterSpecs = [
+      { x:  0.1696, y:  0.0670, rx: 0.045, ry: 0.026, rot:  0.25, pale: false, partial: false, phase: 0.2, speed: 0.85, bob: 0.0075, sway: 0.10 },
+      { x: -0.1113, y: -0.1150, rx: 0.041, ry: 0.023, rot:  0.12, pale: false, partial: false, phase: 1.7, speed: 0.72, bob: 0.0060, sway: 0.08 },
+      { x:  0.1378, y: -0.0178, rx: 0.046, ry: 0.026, rot: -0.40, pale: false, partial: false, phase: 3.1, speed: 0.95, bob: 0.0085, sway: 0.12 },
+      { x: -0.1378, y: -0.0482, rx: 0.039, ry: 0.022, rot: -0.80, pale: false, partial: true,  phase: 4.4, speed: 0.78, bob: 0.0065, sway: 0.10 },
+      { x:  0.0615, y:  0.0262, rx: 0.042, ry: 0.024, rot:  0.18, pale: false, partial: false, phase: 5.6, speed: 0.90, bob: 0.0080, sway: 0.11 },
+      { x:  0.2459, y: -0.0618, rx: 0.035, ry: 0.020, rot: -0.22, pale: false, partial: false, phase: 2.5, speed: 0.82, bob: 0.0060, sway: 0.09 },
+      { x: -0.2491, y:  0.0550, rx: 0.040, ry: 0.023, rot: -0.15, pale: true,  partial: false, phase: 0.9, speed: 0.68, bob: 0.0070, sway: 0.08 }
+    ];
+    for (let i = 0; i < floaterSpecs.length; i++) floaters.push(floaterSpecs[i]);
+
+    // Warm floating dust motes.
+    const moteCount = 30;
+    for (let i = 0; i < moteCount; i++) {
+      const upper = rng() < 0.72;
+      const x = W * (0.04 + rng() * 0.92);
+      const y = upper ? H * (0.03 + rng() * 0.52) : cy - R * 0.2 + rng() * R * 1.65;
+      motes.push({
+        x, y,
+        ax: R * (0.035 + rng() * 0.09),
+        ay: R * (0.025 + rng() * 0.06),
+        sx: 0.12 + rng() * 0.25,
+        sy: 0.10 + rng() * 0.25,
+        phase: rng() * TAU,
+        tw: 0.35 + rng() * 0.6,
+        alpha: 0.07 + rng() * 0.16,
+        size: R * (0.008 + rng() * 0.020)
+      });
+    }
+
+    // Small living glints across the surface of the broth.
+    const glintCount = 24;
+    for (let i = 0; i < glintCount; i++) {
+      const a = rng() * TAU;
+      const rad = Math.sqrt(rng()) * 0.80;
+      glints.push({
+        u: Math.cos(a) * rad * SHAPE.brothRx,
+        v: SHAPE.brothY + Math.sin(a) * rad * SHAPE.brothRy,
+        phase: rng() * TAU,
+        speed: 0.8 + rng() * 1.6,
+        size: R * (0.010 + rng() * 0.018),
+        base: 0.14 + rng() * 0.22
+      });
+    }
+  }
+
+  // ---------- background layer ----------
+  function buildBackground() {
+    const { w, h, cx, cy, R } = scene;
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(w * DPR));
+    c.height = Math.max(1, Math.round(h * DPR));
+    const g = c.getContext('2d');
+    g.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+    // Deep, slightly warm night gradient.
+    let base = g.createRadialGradient(cx, cy - R * 0.28, R * 0.15, cx, cy - R * 0.10, Math.max(w, h) * 0.82);
+    base.addColorStop(0, '#301c12');
+    base.addColorStop(0.20, '#1d1310');
+    base.addColorStop(0.45, '#0e0d10');
+    base.addColorStop(0.75, '#07080b');
+    base.addColorStop(1, '#030406');
+    g.fillStyle = base;
+    g.fillRect(0, 0, w, h);
+
+    // Warm atmospheric bloom behind the bowl.
+    let bloom = g.createRadialGradient(cx, cy - R * 0.30, 0, cx, cy - R * 0.20, R * 2.7);
+    bloom.addColorStop(0.00, 'rgba(255,144,61,0.235)');
+    bloom.addColorStop(0.20, 'rgba(226,102,34,0.145)');
+    bloom.addColorStop(0.48, 'rgba(126,52,20,0.075)');
+    bloom.addColorStop(0.78, 'rgba(53,25,16,0.025)');
+    bloom.addColorStop(1.00, 'rgba(0,0,0,0)');
+    g.fillStyle = bloom;
+    g.fillRect(0, 0, w, h);
+
+    // Soft diagonal shaft of warm light from upper-left.
+    g.save();
+    const shaft = g.createLinearGradient(cx - R * 2.0, -R * 0.4, cx + R * 1.0, cy + R * 0.9);
+    shaft.addColorStop(0.00, 'rgba(255,184,104,0.095)');
+    shaft.addColorStop(0.35, 'rgba(255,146,63,0.040)');
+    shaft.addColorStop(0.70, 'rgba(255,120,40,0.012)');
+    shaft.addColorStop(1.00, 'rgba(255,100,25,0)');
+    g.fillStyle = shaft;
+    g.beginPath();
+    g.moveTo(cx - R * 2.8, -20);
+    g.lineTo(cx - R * 0.30, -20);
+    g.lineTo(cx + R * 1.85, h + 20);
+    g.lineTo(cx + R * 0.15, h + 20);
+    g.closePath();
+    g.fill();
+    g.restore();
+
+    // Faint cool night-light in the upper right for cinematic warm/cool contrast.
+    let coolWash = g.createRadialGradient(w * 0.86, h * 0.12, 0, w * 0.86, h * 0.12, Math.max(w, h) * 0.72);
+    coolWash.addColorStop(0.00, 'rgba(42,83,108,0.105)');
+    coolWash.addColorStop(0.42, 'rgba(24,48,66,0.048)');
+    coolWash.addColorStop(1.00, 'rgba(8,16,24,0)');
+    g.fillStyle = coolWash;
+    g.fillRect(0, 0, w, h);
+
+    // Tabletop atmosphere: dark below, warm reflected pool around the bowl.
+    g.save();
+    let floor = g.createLinearGradient(0, cy + R * 0.1, 0, h);
+    floor.addColorStop(0.0, 'rgba(0,0,0,0)');
+    floor.addColorStop(0.32, 'rgba(23,14,10,0.34)');
+    floor.addColorStop(0.68, 'rgba(15,10,9,0.42)');
+    floor.addColorStop(1.0, 'rgba(6,5,6,0.58)');
+    g.fillStyle = floor;
+    g.fillRect(0, 0, w, h);
+
+    let pool = g.createRadialGradient(cx, cy + R * 0.62, R * 0.12, cx, cy + R * 0.65, R * 1.55);
+    pool.addColorStop(0.00, 'rgba(255,142,58,0.225)');
+    pool.addColorStop(0.30, 'rgba(197,80,28,0.120)');
+    pool.addColorStop(0.62, 'rgba(94,38,16,0.052)');
+    pool.addColorStop(1.00, 'rgba(0,0,0,0)');
+    g.fillStyle = pool;
+    g.fillRect(0, 0, w, h);
+
+    // Very subtle wood grain in the reflective surface.
+    const woodRng = mulberry32(921);
+    g.lineCap = 'round';
+    for (let i = 0; i < 20; i++) {
+      const yy = cy + R * (0.46 + i * 0.064) + woodRng() * R * 0.05;
+      if (yy > h + 60) break;
+      const off = (woodRng() - 0.5) * R * 0.8;
+      g.beginPath();
+      g.moveTo(-60, yy);
+      g.bezierCurveTo(w * 0.26, yy + off * 0.35, w * 0.68, yy - off * 0.55, w + 60, yy + off * 0.22);
+      g.strokeStyle = `rgba(${84 + (woodRng() * 50 | 0)},${42 + (woodRng() * 24 | 0)},${22 + (woodRng() * 14 | 0)},${0.025 + woodRng() * 0.038})`;
+      g.lineWidth = 1.0 + woodRng() * 2.4;
+      g.stroke();
+    }
+    g.restore();
+
+    // Out-of-focus amber bokeh in the darkness.
+    const bRng = mulberry32(82);
+    for (let i = 0; i < 19; i++) {
+      const ang = bRng() * TAU;
+      const dist = R * (1.05 + bRng() * 2.2);
+      const bx = cx + Math.cos(ang) * dist * 1.42;
+      const by = cy - R * 0.40 + Math.sin(ang) * dist * 0.58;
+      if (bx < -40 || bx > w + 40 || by < -40 || by > h + 40) continue;
+      const rad = R * (0.026 + bRng() * 0.085);
+      const alpha = 0.025 + bRng() * 0.062;
+      const warm = bRng();
+      const col = warm < 0.72 ? `255,${126 + (warm * 62 | 0)},${39 + (warm * 36 | 0)}` : '255,198,134';
+      const bgrd = g.createRadialGradient(bx, by, 0, bx, by, rad);
+      bgrd.addColorStop(0.0, `rgba(${col},${alpha})`);
+      bgrd.addColorStop(0.52, `rgba(${col},${alpha * 0.55})`);
+      bgrd.addColorStop(1.0, `rgba(${col},0)`);
+      g.fillStyle = bgrd;
+      g.beginPath();
+      g.arc(bx, by, rad, 0, TAU);
+      g.fill();
+    }
+
+    // Bowl cast shadow and warm contact bounce.
+    g.save();
+    const shadow = g.createRadialGradient(cx + R * 0.03, cy + R * 0.62, R * 0.10, cx + R * 0.05, cy + R * 0.63, R * 1.08);
+    shadow.addColorStop(0.00, 'rgba(0,0,0,0.86)');
+    shadow.addColorStop(0.38, 'rgba(0,0,0,0.62)');
+    shadow.addColorStop(0.68, 'rgba(0,0,0,0.26)');
+    shadow.addColorStop(1.00, 'rgba(0,0,0,0)');
+    g.fillStyle = shadow;
+    g.beginPath();
+    g.ellipse(cx + R * 0.04, cy + R * 0.62, R * 1.08, R * 0.29, 0, 0, TAU);
+    g.fill();
+
+    // Warm reflected glow tucked under the front of the bowl.
+    const bounce = g.createRadialGradient(cx, cy + R * 0.63, R * 0.06, cx, cy + R * 0.65, R * 0.95);
+    bounce.addColorStop(0.0, 'rgba(255,136,56,0.26)');
+    bounce.addColorStop(0.38, 'rgba(236,102,36,0.10)');
+    bounce.addColorStop(1.0, 'rgba(0,0,0,0)');
+    g.fillStyle = bounce;
+    g.beginPath();
+    g.ellipse(cx, cy + R * 0.66, R * 0.98, R * 0.20, 0, 0, TAU);
+    g.fill();
+    g.restore();
+
+    // Vignette to draw the eye to the bowl.
+    let vignette = g.createRadialGradient(cx, cy - R * 0.08, R * 0.50, cx, cy - R * 0.02, Math.max(w, h) * 0.73);
+    vignette.addColorStop(0.00, 'rgba(0,0,0,0)');
+    vignette.addColorStop(0.52, 'rgba(0,0,0,0.25)');
+    vignette.addColorStop(0.82, 'rgba(2,3,5,0.66)');
+    vignette.addColorStop(1.00, 'rgba(1,2,4,0.88)');
+    g.fillStyle = vignette;
+    g.fillRect(0, 0, w, h);
+
+    // Fine film grain baked into the darkness.
+    const grainRng = mulberry32(1977);
+    const grainCount = Math.min(42000, Math.round(w * h * 0.022));
+    for (let i = 0; i < grainCount; i++) {
+      const x = grainRng() * w;
+      const y = grainRng() * h;
+      const a = (grainRng() - 0.32) * 0.055;
+      g.fillStyle = a > 0 ? `rgba(255,225,190,${a})` : `rgba(0,0,0,${-a})`;
+      const sz = grainRng() < 0.86 ? 1 : 1.5;
+      g.fillRect(x, y, sz, sz);
+    }
+
+    return c;
+  }
+
+  // ---------- bowl layer ----------
+  function bowlBox() {
+    const { cx, cy, R } = scene;
+    // Local normalized extents: x [-1.20, 1.20], y [-0.70, 0.86]
+    const boxX = cx - R * 1.20;
+    const boxY = cy - R * 0.70;
+    const boxW = R * 2.40;
+    const boxH = R * 1.56;
+    return { boxX, boxY, boxW, boxH };
+  }
+
+  function drawBodyPath(g) {
+    g.beginPath();
+    g.moveTo(-SHAPE.rimRx, 0.015);
+    g.bezierCurveTo(-0.995, 0.25, -0.905, 0.565, -0.56, 0.694);
+    g.bezierCurveTo(-0.37, 0.757, -0.17, SHAPE.bodyBottom, 0, SHAPE.bodyBottom);
+    g.bezierCurveTo(0.17, SHAPE.bodyBottom, 0.37, 0.757, 0.56, 0.694);
+    g.bezierCurveTo(0.905, 0.565, 0.995, 0.25, SHAPE.rimRx, 0.015);
+    g.closePath();
+  }
+
+  function drawBowlCeramic(g) {
+    const rng = mulberry32(611);
+
+    // Outer silhouette: dark, hand-thrown stoneware with warm key light on the left
+    // and a very faint cool rim light on the right so it reads against the dark.
+    g.save();
+    drawBodyPath(g);
+    g.clip();
+
+    let bodyGrad = g.createLinearGradient(-1.00, 0.04, 0.96, 0.58);
+    bodyGrad.addColorStop(0.00, '#8f5d37');
+    bodyGrad.addColorStop(0.07, '#573a29');
+    bodyGrad.addColorStop(0.20, '#2c2220');
+    bodyGrad.addColorStop(0.42, '#18161a');
+    bodyGrad.addColorStop(0.64, '#111216');
+    bodyGrad.addColorStop(0.82, '#1b1e24');
+    bodyGrad.addColorStop(0.94, '#33272a');
+    bodyGrad.addColorStop(1.00, '#5a3927');
+    g.fillStyle = bodyGrad;
+    g.fillRect(-1.2, -0.2, 2.4, 1.2);
+
+    // Broad warm sheen on the left flank.
+    let leftSheen = g.createRadialGradient(-0.74, 0.23, 0, -0.74, 0.23, 0.54);
+    leftSheen.addColorStop(0.00, 'rgba(255,188,106,0.26)');
+    leftSheen.addColorStop(0.34, 'rgba(236,128,53,0.12)');
+    leftSheen.addColorStop(0.72, 'rgba(120,48,16,0.03)');
+    leftSheen.addColorStop(1.00, 'rgba(0,0,0,0)');
+    g.fillStyle = leftSheen;
+    g.fillRect(-1.2, 0, 1.2, 0.9);
+
+    // Cool reflected light on the far side.
+    let coolSheen = g.createRadialGradient(0.90, 0.28, 0, 0.90, 0.28, 0.43);
+    coolSheen.addColorStop(0.00, 'rgba(103,137,174,0.18)');
+    coolSheen.addColorStop(0.46, 'rgba(78,108,144,0.07)');
+    coolSheen.addColorStop(1.00, 'rgba(60,90,130,0)');
+    g.fillStyle = coolSheen;
+    g.fillRect(0.2, 0, 1.0, 0.9);
+
+    // Warm bounce from the lit table at the very bottom.
+    let bottomBounce = g.createLinearGradient(0, 0.50, 0, 0.80);
+    bottomBounce.addColorStop(0.0, 'rgba(255,130,55,0)');
+    bottomBounce.addColorStop(0.64, 'rgba(255,126,50,0.07)');
+    bottomBounce.addColorStop(1.0, 'rgba(255,142,64,0.20)');
+    g.fillStyle = bottomBounce;
+    g.fillRect(-1.1, 0.45, 2.2, 0.4);
+
+    // Handmade glaze lines following the bowl's curve.
+    g.lineCap = 'round';
+    g.strokeStyle = 'rgba(255,190,113,0.105)';
+    g.lineWidth = 0.012;
+    g.beginPath();
+    g.ellipse(-0.015, 0.08, 0.955, 0.345, 0, 0.13 * PI, 0.87 * PI);
+    g.stroke();
+    g.strokeStyle = 'rgba(8,7,8,0.43)';
+    g.lineWidth = 0.020;
+    g.beginPath();
+    g.ellipse(-0.015, 0.13, 0.954, 0.345, 0, 0.16 * PI, 0.84 * PI);
+    g.stroke();
+
+    // Tiny kiln speckles.
+    for (let i = 0; i < 180; i++) {
+      const u = -1.02 + rng() * 2.04;
+      const v = rng() * 0.76;
+      const rad = 0.0022 + rng() * 0.0052;
+      const bright = rng() < 0.56;
+      g.fillStyle = bright
+        ? `rgba(255,209,151,${0.05 + rng() * 0.10})`
+        : `rgba(4,4,6,${0.10 + rng() * 0.18})`;
+      g.beginPath();
+      g.ellipse(u, v, rad, rad * (0.55 + rng() * 0.8), rng() * PI, 0, TAU);
+      g.fill();
+    }
+
+    // Subtle vertical throwing ridges.
+    for (let i = 0; i < 6; i++) {
+      const xx = -0.72 + i * 0.29;
+      g.strokeStyle = i < 3 ? 'rgba(255,192,122,0.035)' : 'rgba(0,0,0,0.11)';
+      g.lineWidth = 0.011;
+      g.beginPath();
+      g.moveTo(xx * 0.88, 0.20);
+      g.bezierCurveTo(xx * 0.80, 0.38, xx * 0.56, 0.57, xx * 0.34, 0.70);
+      g.stroke();
+    }
+    g.restore();
+
+    // Crisp rim lights along the silhouette.
+    g.save();
+    g.lineCap = 'round';
+    g.strokeStyle = 'rgba(255,181,102,0.34)';
+    g.lineWidth = 0.020;
+    g.beginPath();
+    g.moveTo(-SHAPE.rimRx + 0.008, 0.04);
+    g.bezierCurveTo(-0.978, 0.25, -0.892, 0.552, -0.56, 0.682);
+    g.stroke();
+
+    g.strokeStyle = 'rgba(112,148,188,0.30)';
+    g.lineWidth = 0.016;
+    g.beginPath();
+    g.moveTo(SHAPE.rimRx - 0.008, 0.04);
+    g.bezierCurveTo(0.978, 0.25, 0.892, 0.552, 0.56, 0.682);
+    g.stroke();
+
+    g.strokeStyle = 'rgba(255,145,67,0.18)';
+    g.lineWidth = 0.018;
+    g.beginPath();
+    g.moveTo(-0.56, 0.704);
+    g.bezierCurveTo(-0.34, 0.762, -0.16, SHAPE.bodyBottom - 0.006, 0, SHAPE.bodyBottom - 0.006);
+    g.bezierCurveTo(0.16, SHAPE.bodyBottom - 0.006, 0.34, 0.762, 0.56, 0.704);
+    g.stroke();
+    g.restore();
+
+    // Foot ring as a quiet dark curve near the base.
+    g.save();
+    g.strokeStyle = 'rgba(0,0,0,0.48)';
+    g.lineWidth = 0.032;
+    g.lineCap = 'round';
+    g.beginPath();
+    g.ellipse(0, 0.735, 0.38, 0.052, 0, 0.12 * PI, 0.88 * PI);
+    g.stroke();
+    g.strokeStyle = 'rgba(255,175,98,0.13)';
+    g.lineWidth = 0.011;
+    g.beginPath();
+    g.ellipse(0, 0.742, 0.36, 0.048, 0, 0.16 * PI, 0.84 * PI);
+    g.stroke();
+    g.restore();
+  }
+
+  function drawRimAndInterior(g) {
+    // Outer rim top plane.
+    let rimGrad = g.createLinearGradient(-0.92, -0.40, 0.98, 0.38);
+    rimGrad.addColorStop(0.00, '#ffd999');
+    rimGrad.addColorStop(0.10, '#e1a76a');
+    rimGrad.addColorStop(0.25, '#98653f');
+    rimGrad.addColorStop(0.44, '#49362e');
+    rimGrad.addColorStop(0.62, '#1e1b20');
+    rimGrad.addColorStop(0.80, '#15161c');
+    rimGrad.addColorStop(0.92, '#2d252a');
+    rimGrad.addColorStop(1.00, '#8c5c3a');
+    g.fillStyle = rimGrad;
+    g.beginPath();
+    g.ellipse(0, 0, SHAPE.rimRx, SHAPE.rimRy, 0, 0, TAU);
+    g.fill();
+
+    // Rim surface texture (fine speckle + soft glaze sheen).
+    g.save();
+    g.beginPath();
+    g.ellipse(0, 0, SHAPE.rimRx - 0.008, SHAPE.rimRy - 0.006, 0, 0, TAU);
+    g.clip();
+    const rng = mulberry32(733);
+    for (let i = 0; i < 110; i++) {
+      const a = rng() * TAU;
+      const rr = 0.84 + rng() * 0.18;
+      const x = Math.cos(a) * SHAPE.rimRx * rr;
+      const y = Math.sin(a) * SHAPE.rimRy * rr;
+      const tiny = 0.002 + rng() * 0.0045;
+      g.fillStyle = rng() < 0.6 ? `rgba(255,229,184,${0.07 + rng() * 0.12})` : `rgba(5,5,7,${0.12 + rng() * 0.18})`;
+      g.beginPath();
+      g.ellipse(x, y, tiny, tiny * 0.65, rng() * PI, 0, TAU);
+      g.fill();
+    }
+    // Broad warm sheen on the upper-left of the rim.
+    let rimSheen = g.createRadialGradient(-0.55, -0.18, 0, -0.55, -0.18, 0.58);
+    rimSheen.addColorStop(0.00, 'rgba(255,224,169,0.30)');
+    rimSheen.addColorStop(0.40, 'rgba(255,188,111,0.10)');
+    rimSheen.addColorStop(1.00, 'rgba(255,170,90,0)');
+    g.fillStyle = rimSheen;
+    g.beginPath();
+    g.ellipse(-0.50, -0.14, 0.60, 0.26, -0.2, 0, TAU);
+    g.fill();
+    g.restore();
+
+    // Dark outer edge of rim.
+    g.strokeStyle = 'rgba(3,3,5,0.62)';
+    g.lineWidth = 0.012;
+    g.beginPath();
+    g.ellipse(0, 0, SHAPE.rimRx - 0.004, SHAPE.rimRy - 0.004, 0, 0, TAU);
+    g.stroke();
+
+    // Specular arcs: warm on the upper-left, cool whisper on the right.
+    g.save();
+    g.lineCap = 'round';
+    g.strokeStyle = 'rgba(255,225,170,0.66)';
+    g.lineWidth = 0.016;
+    g.beginPath();
+    g.ellipse(0, 0, SHAPE.rimRx - 0.022, SHAPE.rimRy - 0.020, 0, 1.07 * PI, 1.58 * PI);
+    g.stroke();
+    g.strokeStyle = 'rgba(255,204,132,0.34)';
+    g.lineWidth = 0.010;
+    g.beginPath();
+    g.ellipse(0, 0, SHAPE.rimRx - 0.034, SHAPE.rimRy - 0.030, 0, 1.14 * PI, 1.47 * PI);
+    g.stroke();
+    g.strokeStyle = 'rgba(130,160,195,0.20)';
+    g.lineWidth = 0.011;
+    g.beginPath();
+    g.ellipse(0, 0, SHAPE.rimRx - 0.020, SHAPE.rimRy - 0.018, 0, 1.83 * PI, 2.14 * PI);
+    g.stroke();
+    g.restore();
+
+    // Inner wall cavity.
+    let cavity = g.createLinearGradient(-0.72, -0.34, 0.76, 0.32);
+    cavity.addColorStop(0.00, '#6c432a');
+    cavity.addColorStop(0.22, '#3b261b');
+    cavity.addColorStop(0.50, '#1a1210');
+    cavity.addColorStop(0.78, '#0b0909');
+    cavity.addColorStop(1.00, '#060607');
+    g.fillStyle = cavity;
+    g.beginPath();
+    g.ellipse(0, 0.008, SHAPE.innerRx, SHAPE.innerRy, 0, 0, TAU);
+    g.fill();
+
+    // Inner rim lip shadow and tiny highlight.
+    g.strokeStyle = 'rgba(0,0,0,0.58)';
+    g.lineWidth = 0.026;
+    g.beginPath();
+    g.ellipse(0, 0.008, SHAPE.innerRx - 0.010, SHAPE.innerRy - 0.010, 0, 0, TAU);
+    g.stroke();
+
+    g.strokeStyle = 'rgba(255,205,140,0.28)';
+    g.lineWidth = 0.009;
+    g.beginPath();
+    g.ellipse(0, 0.008, SHAPE.innerRx - 0.011, SHAPE.innerRy - 0.011, 0, 1.12 * PI, 1.62 * PI);
+    g.stroke();
+
+    // Faint cool reflection on the shadowed right inner rim so the bowl reads all the way around.
+    g.strokeStyle = 'rgba(112,145,180,0.24)';
+    g.lineWidth = 0.009;
+    g.beginPath();
+    g.ellipse(0, 0.008, SHAPE.innerRx - 0.010, SHAPE.innerRy - 0.010, 0, 1.86 * PI, 2.16 * PI);
+    g.stroke();
+
+    // Inner back wall glow: warm reflection from the broth.
+    g.save();
+    g.beginPath();
+    g.ellipse(0, 0.008, SHAPE.innerRx - 0.018, SHAPE.innerRy - 0.016, 0, 0, TAU);
+    g.clip();
+    let wallGlow = g.createLinearGradient(0, -0.34, 0, -0.12);
+    wallGlow.addColorStop(0.00, 'rgba(16,9,6,0.42)');
+    wallGlow.addColorStop(0.62, 'rgba(136,72,29,0.20)');
+    wallGlow.addColorStop(1.00, 'rgba(255,152,62,0.06)');
+    g.fillStyle = wallGlow;
+    g.fillRect(-0.95, -0.36, 1.9, 0.32);
+    g.restore();
+  }
+
+  function drawBrothBase(g) {
+    g.save();
+    g.beginPath();
+    g.ellipse(0, SHAPE.brothY, SHAPE.brothRx, SHAPE.brothRy, 0, 0, TAU);
+    g.clip();
+
+    // Rich golden miso broth.
+    let broth = g.createRadialGradient(-0.30, SHAPE.brothY - 0.10, 0.015, 0.02, SHAPE.brothY + 0.01, 0.86);
+    broth.addColorStop(0.00, '#ffe8a4');
+    broth.addColorStop(0.10, '#ffca67');
+    broth.addColorStop(0.25, '#f6a33c');
+    broth.addColorStop(0.45, '#df8225');
+    broth.addColorStop(0.66, '#ad5417');
+    broth.addColorStop(0.84, '#702f0d');
+    broth.addColorStop(1.00, '#431a07');
+    g.fillStyle = broth;
+    g.fillRect(-0.90, -0.32, 1.80, 0.72);
+
+    // Vertical depth: darker far edge, warmer near rim.
+    let depth = g.createLinearGradient(0, SHAPE.brothY - SHAPE.brothRy, 0, SHAPE.brothY + SHAPE.brothRy);
+    depth.addColorStop(0.00, 'rgba(34,11,3,0.46)');
+    depth.addColorStop(0.18, 'rgba(52,19,5,0.16)');
+    depth.addColorStop(0.48, 'rgba(0,0,0,0)');
+    depth.addColorStop(0.82, 'rgba(255,157,68,0.09)');
+    depth.addColorStop(1.00, 'rgba(105,42,13,0.18)');
+    g.fillStyle = depth;
+    g.fillRect(-0.90, -0.32, 1.80, 0.72);
+
+    // Marbled convection swirls.
+    const swirlRng = mulberry32(1881);
+    g.lineCap = 'round';
+    for (let i = 0; i < 15; i++) {
+      const sx = (swirlRng() - 0.5) * 1.25;
+      const sy = SHAPE.brothY + (swirlRng() - 0.5) * 0.34;
+      const rx = 0.15 + swirlRng() * 0.36;
+      const ry = 0.035 + swirlRng() * 0.075;
+      const rot = (swirlRng() - 0.5) * 0.5;
+      const a0 = swirlRng() * TAU;
+      const a1 = a0 + 1.3 + swirlRng() * 2.3;
+      g.beginPath();
+      g.ellipse(sx, sy, rx, ry, rot, a0, a1);
+      const light = swirlRng() < 0.48;
+      g.strokeStyle = light
+        ? `rgba(255,230,168,${0.055 + swirlRng() * 0.07})`
+        : `rgba(90,34,7,${0.055 + swirlRng() * 0.06})`;
+      g.lineWidth = 0.012 + swirlRng() * 0.040;
+      g.stroke();
+    }
+
+    // Edge shadow inside the bowl lip.
+    g.strokeStyle = 'rgba(24,8,2,0.48)';
+    g.lineWidth = 0.052;
+    g.beginPath();
+    g.ellipse(0, SHAPE.brothY, SHAPE.brothRx, SHAPE.brothRy, 0, 0, TAU);
+    g.stroke();
+
+    // Soft amber oil slicks.
+    const oilRng = mulberry32(3291);
+    const slicks = [
+      [0.37, -0.085, 0.145, 0.21],
+      [-0.43, -0.105, 0.115, 0.16],
+      [0.17, 0.198, 0.095, 0.16],
+      [0.55, 0.080, 0.075, 0.18],
+      [-0.10, -0.155, 0.080, 0.13]
+    ];
+    for (let i = 0; i < slicks.length; i++) {
+      const [sx, sy, sr, al] = slicks[i];
+      const og = g.createRadialGradient(sx - sr * 0.2, sy - sr * 0.14, 0, sx, sy, sr * 1.15);
+      og.addColorStop(0.0, `rgba(223,76,16,${al})`);
+      og.addColorStop(0.55, `rgba(210,75,17,${al * 0.64})`);
+      og.addColorStop(0.86, `rgba(255,153,50,${al * 0.22})`);
+      og.addColorStop(1.0, 'rgba(255,170,60,0)');
+      g.fillStyle = og;
+      g.beginPath();
+      g.ellipse(sx, sy, sr, sr * 0.45, 0, 0, TAU);
+      g.fill();
+      // oil glint
+      g.fillStyle = 'rgba(255,236,183,0.38)';
+      g.beginPath();
+      g.ellipse(sx - sr * 0.27, sy - sr * 0.11, sr * 0.22, sr * 0.055, -0.1, 0, TAU);
+      g.fill();
+    }
+
+    // Small golden droplets and chili flecks.
+    for (let i = 0; i < 42; i++) {
+      const a = oilRng() * TAU;
+      const r = Math.sqrt(oilRng()) * 0.88;
+      const x = Math.cos(a) * SHAPE.brothRx * r;
+      const y = SHAPE.brothY + Math.sin(a) * SHAPE.brothRy * r;
+      const rr = 0.006 + oilRng() * 0.015;
+      const red = oilRng() < 0.55;
+      let dg = g.createRadialGradient(x - rr * 0.25, y - rr * 0.25, 0, x, y, rr * 1.15);
+      if (red) {
+        dg.addColorStop(0.0, 'rgba(255,177,74,0.75)');
+        dg.addColorStop(0.45, 'rgba(210,68,15,0.62)');
+        dg.addColorStop(1.0, 'rgba(126,33,6,0.08)');
+      } else {
+        dg.addColorStop(0.0, 'rgba(255,241,176,0.72)');
+        dg.addColorStop(0.55, 'rgba(245,178,66,0.46)');
+        dg.addColorStop(1.0, 'rgba(170,85,20,0.05)');
+      }
+      g.fillStyle = dg;
+      g.beginPath();
+      g.ellipse(x, y, rr, rr * 0.48, oilRng() * 0.5, 0, TAU);
+      g.fill();
+    }
+
+    // A few tiny simmering bubbles around the rim.
+    const bubbleRng = mulberry32(5115);
+    for (let i = 0; i < 12; i++) {
+      const a = bubbleRng() * TAU;
+      const r = 0.64 + bubbleRng() * 0.27;
+      const x = Math.cos(a) * SHAPE.brothRx * r;
+      const y = SHAPE.brothY + Math.sin(a) * SHAPE.brothRy * r;
+      const rr = 0.012 + bubbleRng() * 0.014;
+      g.fillStyle = 'rgba(70,26,4,0.20)';
+      g.beginPath();
+      g.ellipse(x, y, rr, rr * 0.48, 0, 0, TAU);
+      g.fill();
+      g.strokeStyle = 'rgba(255,234,186,0.34)';
+      g.lineWidth = 0.006;
+      g.beginPath();
+      g.ellipse(x, y, rr, rr * 0.48, 0, Math.PI * 0.95, Math.PI * 1.8);
+      g.stroke();
+    }
+
+    // Large soft specular sheen on the broth.
+    g.save();
+    g.globalCompositeOperation = 'screen';
+    let sheen = g.createRadialGradient(-0.36, SHAPE.brothY - 0.13, 0, -0.36, SHAPE.brothY - 0.13, 0.43);
+    sheen.addColorStop(0.00, 'rgba(255,248,216,0.34)');
+    sheen.addColorStop(0.32, 'rgba(255,231,171,0.13)');
+    sheen.addColorStop(0.70, 'rgba(255,202,107,0.035)');
+    sheen.addColorStop(1.00, 'rgba(255,180,80,0)');
+    g.fillStyle = sheen;
+    g.beginPath();
+    g.ellipse(-0.34, SHAPE.brothY - 0.13, 0.42, 0.105, -0.08, 0, TAU);
+    g.fill();
+    g.restore();
+
+    g.restore();
+  }
+
+  function drawNori(g) {
+    g.save();
+    const sheets = [
+      { x: -0.68, topY: -0.56, tilt: -0.06, shade: 0.76 },
+      { x: -0.52, topY: -0.46, tilt: 0.10, shade: 1.0 }
+    ];
+    for (let s = 0; s < sheets.length; s++) {
+      const sh = sheets[s];
+      const xl = sh.x + sh.tilt;
+      g.beginPath();
+      g.moveTo(xl + 0.010, 0.020);
+      g.bezierCurveTo(xl - 0.020, -0.13, xl - 0.005, -0.35, xl + 0.075, sh.topY);
+      g.bezierCurveTo(xl + 0.130, sh.topY - 0.010, xl + 0.180, sh.topY + 0.050, xl + 0.168, sh.topY + 0.100);
+      g.bezierCurveTo(xl + 0.126, -0.22, xl + 0.120, -0.07, xl + 0.168, 0.032);
+      g.closePath();
+      let sheetGrad = g.createLinearGradient(xl, sh.topY, xl + 0.17, 0.03);
+      sheetGrad.addColorStop(0.00, `rgba(${Math.round(55 * sh.shade)},${Math.round(84 * sh.shade)},${Math.round(56 * sh.shade)},1)`);
+      sheetGrad.addColorStop(0.24, `rgba(${Math.round(28 * sh.shade)},${Math.round(53 * sh.shade)},${Math.round(34 * sh.shade)},1)`);
+      sheetGrad.addColorStop(0.58, `rgba(${Math.round(12 * sh.shade)},${Math.round(27 * sh.shade)},${Math.round(17 * sh.shade)},1)`);
+      sheetGrad.addColorStop(0.84, 'rgba(7,15,10,1)');
+      sheetGrad.addColorStop(1.00, 'rgba(23,33,20,1)');
+      g.fillStyle = sheetGrad;
+      g.fill();
+
+      // Fine nori fibers and a glossy diagonal sheen.
+      g.save();
+      g.clip();
+      for (let i = 0; i < 8; i++) {
+        const off = 0.012 + i * 0.024;
+        g.beginPath();
+        g.moveTo(xl + off, 0.03);
+        g.bezierCurveTo(xl + off - 0.03, -0.15, xl + off + 0.02, -0.34, xl + off + 0.11, sh.topY);
+        g.strokeStyle = i % 2 === 0 ? 'rgba(150,181,135,0.165)' : 'rgba(0,0,0,0.25)';
+        g.lineWidth = 0.007;
+        g.stroke();
+      }
+      let sheen = g.createLinearGradient(xl + 0.04, sh.topY, xl + 0.14, 0.02);
+      sheen.addColorStop(0.00, 'rgba(214,231,176,0.16)');
+      sheen.addColorStop(0.32, 'rgba(155,190,135,0.05)');
+      sheen.addColorStop(0.62, 'rgba(0,0,0,0)');
+      sheen.addColorStop(1.00, 'rgba(0,0,0,0.16)');
+      g.fillStyle = sheen;
+      g.fillRect(xl - 0.02, sh.topY - 0.02, 0.23, 0.58);
+      g.restore();
+
+      // Rim-lit top and left edges.
+      g.lineCap = 'round';
+      g.strokeStyle = 'rgba(191,214,155,0.48)';
+      g.lineWidth = 0.009;
+      g.beginPath();
+      g.moveTo(xl + 0.010, 0.010);
+      g.bezierCurveTo(xl - 0.018, -0.14, xl - 0.002, -0.35, xl + 0.078, sh.topY);
+      g.bezierCurveTo(xl + 0.130, sh.topY - 0.010, xl + 0.180, sh.topY + 0.050, xl + 0.168, sh.topY + 0.100);
+      g.stroke();
+
+      g.strokeStyle = 'rgba(9,18,12,0.56)';
+      g.lineWidth = 0.013;
+      g.beginPath();
+      g.moveTo(xl + 0.168, sh.topY + 0.100);
+      g.bezierCurveTo(xl + 0.126, -0.22, xl + 0.120, -0.07, xl + 0.168, 0.032);
+      g.stroke();
+    }
+    g.restore();
+  }
+
+  function drawGreens(g) {
+    g.save();
+
+    // Stems tucked into the broth.
+    g.lineCap = 'round';
+    g.strokeStyle = '#bfd588';
+    g.lineWidth = 0.030;
+    g.beginPath();
+    g.moveTo(0.34, 0.060);
+    g.quadraticCurveTo(0.38, 0.010, 0.42, -0.025);
+    g.stroke();
+    g.strokeStyle = '#d4e4a2';
+    g.lineWidth = 0.018;
+    g.beginPath();
+    g.moveTo(0.35, 0.060);
+    g.quadraticCurveTo(0.39, 0.010, 0.43, -0.020);
+    g.stroke();
+
+    // Three fanned bok choy leaves.
+    const leaves = [
+      {
+        path: [[0.38, 0.018], [0.36, -0.13], [0.40, -0.33], [0.47, -0.455],
+               [0.53, -0.33], [0.53, -0.15], [0.48, 0.002]],
+        vein: [[0.425, 0.004], [0.43, -0.16], [0.46, -0.40]],
+        grad: [0.38, 0.02, 0.52, -0.46]
+      },
+      {
+        path: [[0.40, 0.045], [0.50, -0.055], [0.62, -0.20], [0.72, -0.335],
+               [0.68, -0.20], [0.58, -0.055], [0.48, 0.075]],
+        vein: [[0.44, 0.045], [0.55, -0.10], [0.69, -0.285]],
+        grad: [0.40, 0.06, 0.72, -0.32]
+      },
+      {
+        path: [[0.38, 0.070], [0.51, 0.020], [0.66, -0.055], [0.76, -0.125],
+               [0.65, -0.015], [0.52, 0.065], [0.43, 0.105]],
+        vein: [[0.41, 0.075], [0.56, 0.015], [0.73, -0.105]],
+        grad: [0.38, 0.10, 0.76, -0.12]
+      }
+    ];
+
+    for (let i = 0; i < leaves.length; i++) {
+      const lf = leaves[i];
+      // Soft shadow beneath leaf.
+      g.save();
+      g.translate(0.020, 0.026);
+      g.beginPath();
+      g.moveTo(lf.path[0][0], lf.path[0][1]);
+      g.bezierCurveTo(lf.path[1][0], lf.path[1][1], lf.path[2][0], lf.path[2][1], lf.path[3][0], lf.path[3][1]);
+      g.bezierCurveTo(lf.path[4][0], lf.path[4][1], lf.path[5][0], lf.path[5][1], lf.path[6][0], lf.path[6][1]);
+      g.closePath();
+      g.fillStyle = 'rgba(18,8,2,0.28)';
+      g.fill();
+      g.restore();
+
+      g.beginPath();
+      g.moveTo(lf.path[0][0], lf.path[0][1]);
+      g.bezierCurveTo(lf.path[1][0], lf.path[1][1], lf.path[2][0], lf.path[2][1], lf.path[3][0], lf.path[3][1]);
+      g.bezierCurveTo(lf.path[4][0], lf.path[4][1], lf.path[5][0], lf.path[5][1], lf.path[6][0], lf.path[6][1]);
+      g.closePath();
+
+      let leafGrad = g.createLinearGradient(lf.grad[0], lf.grad[1], lf.grad[2], lf.grad[3]);
+      leafGrad.addColorStop(0.00, '#c3dc83');
+      leafGrad.addColorStop(0.20, '#8dbf4b');
+      leafGrad.addColorStop(0.48, '#599631');
+      leafGrad.addColorStop(0.78, '#357020');
+      leafGrad.addColorStop(1.00, '#1d4d15');
+      g.fillStyle = leafGrad;
+      g.fill();
+
+      // Leaf edge shadow.
+      g.strokeStyle = 'rgba(13,38,9,0.50)';
+      g.lineWidth = 0.009;
+      g.stroke();
+
+      // Central vein.
+      g.beginPath();
+      g.moveTo(lf.vein[0][0], lf.vein[0][1]);
+      g.quadraticCurveTo(lf.vein[1][0], lf.vein[1][1], lf.vein[2][0], lf.vein[2][1]);
+      g.strokeStyle = 'rgba(222,240,163,0.68)';
+      g.lineWidth = 0.014;
+      g.lineCap = 'round';
+      g.stroke();
+
+      // Glossy upper edge.
+      g.beginPath();
+      g.moveTo(lf.path[1][0] + 0.025, lf.path[1][1] + 0.012);
+      g.quadraticCurveTo(lf.path[2][0] + 0.020, lf.path[2][1] + 0.005, lf.path[3][0] - 0.008, lf.path[3][1] + 0.030);
+      g.strokeStyle = 'rgba(230,248,174,0.27)';
+      g.lineWidth = 0.011;
+      g.stroke();
+    }
+    g.restore();
+  }
+
+  function drawTofuCube(g, x, y, w, h) {
+    // Isometric seared tofu cube. (x, y) is the top-back anchor.
+    const top = [x, y - h * 1.10];
+    const right = [x + w * 0.54, y - h * 0.58];
+    const front = [x, y - h * 0.06];
+    const left = [x - w * 0.54, y - h * 0.58];
+    const drop = h * 0.70;
+
+    // Contact shadow.
+    g.save();
+    g.fillStyle = 'rgba(28,10,2,0.36)';
+    g.beginPath();
+    g.ellipse(x + w * 0.05, y + drop * 0.80, w * 0.62, w * 0.22, 0, 0, TAU);
+    g.fill();
+    g.restore();
+
+    // Left/front face (warm, lit).
+    g.beginPath();
+    g.moveTo(left[0], left[1]);
+    g.lineTo(front[0], front[1]);
+    g.lineTo(front[0], front[1] + drop);
+    g.lineTo(left[0], left[1] + drop);
+    g.closePath();
+    let lf = g.createLinearGradient(left[0], left[1], front[0], front[1] + drop);
+    lf.addColorStop(0.00, '#f3cf88');
+    lf.addColorStop(0.22, '#dfae63');
+    lf.addColorStop(0.58, '#ba7c30');
+    lf.addColorStop(0.88, '#8c5318');
+    lf.addColorStop(1.00, '#6a3a0e');
+    g.fillStyle = lf;
+    g.fill();
+
+    // Right face (shadowed, deeper sear).
+    g.beginPath();
+    g.moveTo(front[0], front[1]);
+    g.lineTo(right[0], right[1]);
+    g.lineTo(right[0], right[1] + drop);
+    g.lineTo(front[0], front[1] + drop);
+    g.closePath();
+    let rf = g.createLinearGradient(front[0], front[1], right[0], right[1] + drop);
+    rf.addColorStop(0.00, '#a96b25');
+    rf.addColorStop(0.38, '#824917');
+    rf.addColorStop(0.78, '#5d300d');
+    rf.addColorStop(1.00, '#442209');
+    g.fillStyle = rf;
+    g.fill();
+
+    // Top face (lightest, crisp golden crust).
+    g.beginPath();
+    g.moveTo(top[0], top[1]);
+    g.lineTo(right[0], right[1]);
+    g.lineTo(front[0], front[1]);
+    g.lineTo(left[0], left[1]);
+    g.closePath();
+    let tf = g.createLinearGradient(left[0], top[1], right[0], front[1]);
+    tf.addColorStop(0.00, '#fff2bf');
+    tf.addColorStop(0.34, '#f6d78b');
+    tf.addColorStop(0.72, '#e4b35f');
+    tf.addColorStop(1.00, '#c78c3a');
+    g.fillStyle = tf;
+    g.fill();
+
+    // Sear marks and crisp edges.
+    g.lineCap = 'round';
+    g.strokeStyle = 'rgba(93,46,11,0.58)';
+    g.lineWidth = 0.008;
+    g.beginPath();
+    g.moveTo(top[0], top[1]);
+    g.lineTo(right[0], right[1]);
+    g.lineTo(front[0], front[1]);
+    g.lineTo(left[0], left[1]);
+    g.closePath();
+    g.stroke();
+
+    // Vertical front crease with a touch of shine.
+    g.strokeStyle = 'rgba(255,226,168,0.38)';
+    g.lineWidth = 0.008;
+    g.beginPath();
+    g.moveTo(front[0], front[1] + 0.004);
+    g.lineTo(front[0], front[1] + drop - 0.004);
+    g.stroke();
+
+    // Golden crust highlight on top-left.
+    g.fillStyle = 'rgba(255,250,220,0.40)';
+    g.beginPath();
+    g.ellipse(x - w * 0.21, y - h * 0.61, w * 0.16, h * 0.12, -0.3, 0, TAU);
+    g.fill();
+
+    // Little seared specks.
+    const rng = mulberry32(Math.floor((x + 2) * 1000 + Math.abs(y) * 333));
+    for (let i = 0; i < 12; i++) {
+      const u = x + (rng() - 0.5) * w * 0.68;
+      const v = y - h * 0.15 + (rng() - 0.5) * h * 0.50;
+      g.fillStyle = rng() < 0.5 ? 'rgba(122,61,17,0.38)' : 'rgba(255,226,160,0.30)';
+      g.beginPath();
+      g.ellipse(u, v, 0.006 + rng() * 0.006, 0.003 + rng() * 0.004, rng() * PI, 0, TAU);
+      g.fill();
+    }
+  }
+
+  function drawShiitake(g, x, y, rx, ry, rot) {
+    g.save();
+    g.translate(x, y);
+    g.rotate(rot);
+
+    // Shadow.
+    g.fillStyle = 'rgba(23,8,2,0.42)';
+    g.beginPath();
+    g.ellipse(0.025, 0.030, rx * 1.06, ry * 1.14, 0, 0, TAU);
+    g.fill();
+
+    // Dark underside edge.
+    let side = g.createLinearGradient(0, -ry, 0, ry);
+    side.addColorStop(0.00, '#7a4927');
+    side.addColorStop(0.46, '#4d2b17');
+    side.addColorStop(1.00, '#24130b');
+    g.fillStyle = side;
+    g.beginPath();
+    g.ellipse(0, 0, rx, ry, 0, 0, TAU);
+    g.fill();
+
+    // Domed cap.
+    let cap = g.createRadialGradient(-rx * 0.38, -ry * 0.40, 0, 0, 0, rx * 1.15);
+    cap.addColorStop(0.00, '#b47a44');
+    cap.addColorStop(0.24, '#884d26');
+    cap.addColorStop(0.55, '#5d3219');
+    cap.addColorStop(0.82, '#3c1f10');
+    cap.addColorStop(1.00, '#28130a');
+    g.fillStyle = cap;
+    g.beginPath();
+    g.ellipse(0, -ry * 0.16, rx * 0.96, ry * 0.94, 0, 0, TAU);
+    g.fill();
+
+    // Characteristic crossed score revealing pale flesh.
+    g.save();
+    g.beginPath();
+    g.ellipse(0, -ry * 0.16, rx * 0.87, ry * 0.80, 0, 0, TAU);
+    g.clip();
+    g.lineCap = 'round';
+
+    function scorePathA() {
+      g.beginPath();
+      g.moveTo(-rx * 0.62, -ry * 0.30);
+      g.quadraticCurveTo(0, -ry * 0.02, rx * 0.62, -ry * 0.30);
+    }
+    function scorePathB() {
+      g.beginPath();
+      g.moveTo(0, -ry * 0.98);
+      g.quadraticCurveTo(-rx * 0.12, -ry * 0.10, 0, ry * 0.62);
+    }
+
+    // Dark recess.
+    g.strokeStyle = 'rgba(39,17,7,0.72)';
+    g.lineWidth = ry * 0.27;
+    scorePathA(); g.stroke();
+    scorePathB(); g.stroke();
+    // Pale scored flesh.
+    g.strokeStyle = 'rgba(242,205,151,0.90)';
+    g.lineWidth = ry * 0.175;
+    scorePathA(); g.stroke();
+    scorePathB(); g.stroke();
+    // Inner shadow on the cuts.
+    g.strokeStyle = 'rgba(108,66,30,0.28)';
+    g.lineWidth = ry * 0.050;
+    scorePathA(); g.stroke();
+    scorePathB(); g.stroke();
+    g.restore();
+
+    // Glossy dome highlight.
+    g.fillStyle = 'rgba(255,229,178,0.32)';
+    g.beginPath();
+    g.ellipse(-rx * 0.34, -ry * 0.64, rx * 0.34, ry * 0.19, -0.34, 0, TAU);
+    g.fill();
+
+    // Warm rim light around the cap.
+    g.strokeStyle = 'rgba(255,194,122,0.24)';
+    g.lineWidth = 0.010;
+    g.beginPath();
+    g.ellipse(0, -ry * 0.16, rx * 0.95, ry * 0.92, 0, 1.05 * PI, 1.58 * PI);
+    g.stroke();
+
+    g.restore();
+  }
+
+  function drawMushroomSlice(g, x, y, rx, ry, rot) {
+    g.save();
+    g.translate(x, y);
+    g.rotate(rot);
+
+    // Shadow.
+    g.fillStyle = 'rgba(25,8,2,0.36)';
+    g.beginPath();
+    g.ellipse(0.018, 0.024, rx * 1.05, ry * 1.08, 0, 0, TAU);
+    g.fill();
+
+    // Cut face.
+    let face = g.createLinearGradient(-rx, -ry, rx, ry);
+    face.addColorStop(0.00, '#f7e3b8');
+    face.addColorStop(0.34, '#e8cb95');
+    face.addColorStop(0.70, '#c99d61');
+    face.addColorStop(1.00, '#996b3c');
+    g.fillStyle = face;
+    g.beginPath();
+    g.ellipse(0, 0, rx, ry, 0, 0, TAU);
+    g.fill();
+
+    // Fine gill lines fanning across the cut face.
+    g.save();
+    g.beginPath();
+    g.ellipse(0, 0, rx * 0.88, ry * 0.80, 0, 0, TAU);
+    g.clip();
+    for (let i = 0; i < 9; i++) {
+      const off = (i - 4) / 4;
+      g.beginPath();
+      g.moveTo(-rx * 0.22, -ry * 0.14);
+      g.quadraticCurveTo(rx * 0.18, off * ry * 0.40, rx * 0.98, off * ry * 0.72);
+      g.strokeStyle = `rgba(133,91,50,${0.22 + (i % 2) * 0.09})`;
+      g.lineWidth = ry * 0.045;
+      g.stroke();
+    }
+    g.restore();
+
+    // Dark cap edge around the lower/right curve.
+    g.strokeStyle = '#4e2915';
+    g.lineWidth = ry * 0.40;
+    g.lineCap = 'round';
+    g.beginPath();
+    g.ellipse(0, 0, rx * 0.93, ry * 0.82, 0, 0.06 * PI, 0.94 * PI);
+    g.stroke();
+
+    g.strokeStyle = 'rgba(168,108,59,0.72)';
+    g.lineWidth = ry * 0.12;
+    g.beginPath();
+    g.ellipse(0, 0, rx * 0.91, ry * 0.75, 0, 0.10 * PI, 0.90 * PI);
+    g.stroke();
+
+    // Glossy cut highlight.
+    g.fillStyle = 'rgba(255,249,219,0.36)';
+    g.beginPath();
+    g.ellipse(-rx * 0.36, -ry * 0.34, rx * 0.36, ry * 0.16, -0.34, 0, TAU);
+    g.fill();
+
+    g.restore();
+  }
+
+  function drawCornKernel(g, x, y, s, rot) {
+    g.save();
+    g.translate(x, y);
+    g.rotate(rot);
+
+    g.fillStyle = 'rgba(35,12,2,0.32)';
+    g.beginPath();
+    g.ellipse(s * 0.15, s * 0.20, s * 0.62, s * 0.45, 0, 0, TAU);
+    g.fill();
+
+    g.beginPath();
+    g.moveTo(0, -s * 0.72);
+    g.bezierCurveTo(s * 0.70, -s * 0.56, s * 0.72, s * 0.30, 0, s * 0.58);
+    g.bezierCurveTo(-s * 0.72, s * 0.30, -s * 0.70, -s * 0.56, 0, -s * 0.72);
+    g.closePath();
+    let cg = g.createRadialGradient(-s * 0.22, -s * 0.28, 0, 0, 0, s * 0.95);
+    cg.addColorStop(0.00, '#fff7b8');
+    cg.addColorStop(0.30, '#ffe071');
+    cg.addColorStop(0.64, '#f3b832');
+    cg.addColorStop(0.88, '#c47b14');
+    cg.addColorStop(1.00, '#95550b');
+    g.fillStyle = cg;
+    g.fill();
+
+    g.strokeStyle = 'rgba(92,47,7,0.42)';
+    g.lineWidth = 0.006;
+    g.stroke();
+
+    g.fillStyle = 'rgba(255,252,215,0.68)';
+    g.beginPath();
+    g.ellipse(-s * 0.22, -s * 0.28, s * 0.18, s * 0.10, -0.45, 0, TAU);
+    g.fill();
+
+    g.restore();
+  }
+
+  function drawScallionRing(g, x, y, rx, ry, rot, pale, partial) {
+    g.save();
+    g.translate(x, y);
+    g.rotate(rot);
+
+    // Small contact shadow.
+    g.fillStyle = 'rgba(24,8,2,0.26)';
+    g.beginPath();
+    g.ellipse(0.006, 0.010, rx * 1.06, ry * 1.08, 0, 0, TAU);
+    g.fill();
+
+    if (partial) {
+      g.beginPath();
+      g.ellipse(0, 0, rx, ry, 0, 0.15 * PI, 1.25 * PI);
+      g.strokeStyle = pale ? '#c4d98b' : '#72b03e';
+      g.lineWidth = ry * 0.66;
+      g.lineCap = 'round';
+      g.stroke();
+      g.strokeStyle = 'rgba(239,255,187,0.42)';
+      g.lineWidth = ry * 0.16;
+      g.stroke();
+      g.restore();
+      return;
+    }
+
+    // Ring with a transparent center using even-odd fill.
+    g.beginPath();
+    g.ellipse(0, 0, rx, ry, 0, 0, TAU);
+    g.ellipse(0, 0, rx * 0.50, ry * 0.50, 0, 0, TAU);
+    let ringGrad = g.createLinearGradient(-rx, -ry, rx, ry);
+    if (pale) {
+      ringGrad.addColorStop(0.00, '#f2f7cf');
+      ringGrad.addColorStop(0.42, '#cbdc8e');
+      ringGrad.addColorStop(0.78, '#99b45b');
+      ringGrad.addColorStop(1.00, '#718c38');
+    } else {
+      ringGrad.addColorStop(0.00, '#c9eb79');
+      ringGrad.addColorStop(0.34, '#86c547');
+      ringGrad.addColorStop(0.70, '#4c8e27');
+      ringGrad.addColorStop(1.00, '#2a5e17');
+    }
+    g.fillStyle = ringGrad;
+    g.fill('evenodd');
+
+    // Rim highlights and inner shadow.
+    g.strokeStyle = 'rgba(239,255,190,0.58)';
+    g.lineWidth = ry * 0.19;
+    g.lineCap = 'round';
+    g.beginPath();
+    g.ellipse(0, 0, rx * 0.94, ry * 0.92, 0, 1.06 * PI, 1.64 * PI);
+    g.stroke();
+
+    g.strokeStyle = 'rgba(21,50,8,0.36)';
+    g.lineWidth = ry * 0.15;
+    g.beginPath();
+    g.ellipse(0, 0, rx * 0.53, ry * 0.53, 0, 0, TAU);
+    g.stroke();
+
+    g.restore();
+  }
+
+  function drawNoodles(g) {
+    // Soft bed shadow under the noodle pile.
+    let bed = g.createRadialGradient(0, 0.095, 0.04, 0, 0.095, 0.62);
+    bed.addColorStop(0.00, 'rgba(35,11,2,0.42)');
+    bed.addColorStop(0.55, 'rgba(43,14,3,0.24)');
+    bed.addColorStop(1.00, 'rgba(48,16,3,0)');
+    g.fillStyle = bed;
+    g.beginPath();
+    g.ellipse(0, 0.095, 0.62, 0.205, 0, 0, TAU);
+    g.fill();
+
+    g.save();
+    g.beginPath();
+    g.ellipse(0, SHAPE.brothY, SHAPE.brothRx, SHAPE.brothRy, 0, 0, TAU);
+    g.clip();
+    g.lineCap = 'round';
+    g.lineJoin = 'round';
+
+    const noodleGrad = g.createLinearGradient(-0.72, -0.12, 0.68, 0.34);
+    noodleGrad.addColorStop(0.00, '#a86822');
+    noodleGrad.addColorStop(0.16, '#d79a3d');
+    noodleGrad.addColorStop(0.34, '#f4ca6d');
+    noodleGrad.addColorStop(0.52, '#ffecad');
+    noodleGrad.addColorStop(0.70, '#f2c768');
+    noodleGrad.addColorStop(0.86, '#d19035');
+    noodleGrad.addColorStop(1.00, '#8f531b');
+
+    function drawStrand(pts, width, alpha, phase) {
+      g.save();
+      g.globalAlpha = alpha;
+
+      // Shadow offset down-right.
+      const shadowPts = pts.map((p, i) => [p[0] + 0.016, p[1] + 0.026]);
+      traceSpline(g, shadowPts);
+      g.strokeStyle = 'rgba(55,22,5,0.36)';
+      g.lineWidth = width * 1.34;
+      g.stroke();
+
+      // Main noodle body.
+      traceSpline(g, pts);
+      g.strokeStyle = noodleGrad;
+      g.lineWidth = width;
+      g.stroke();
+
+      // Thin upper-left highlight gives a rounded, glossy noodle surface.
+      const hiPts = pts.map(p => [p[0] - 0.006, p[1] - 0.011]);
+      traceSpline(g, hiPts);
+      g.strokeStyle = 'rgba(255,248,214,0.52)';
+      g.lineWidth = width * 0.29;
+      g.stroke();
+
+      // Dark lower edge for separation.
+      const loPts = pts.map(p => [p[0] + 0.011, p[1] + 0.017]);
+      traceSpline(g, loPts);
+      g.strokeStyle = 'rgba(105,54,14,0.22)';
+      g.lineWidth = width * 0.22;
+      g.stroke();
+
+      g.restore();
+    }
+
+    // Coiled noodle nest.
+    const coils = [
+      arcPoints(-0.02, 0.085, 0.605, 0.180, -0.06, 0.35, 3.75, 24, 0.050, 0.5),
+      arcPoints(0.03, 0.125, 0.545, 0.155, 0.08, 2.90, 6.35, 22, 0.060, 1.9),
+      arcPoints(-0.10, 0.050, 0.430, 0.132, -0.12, 4.10, 7.35, 20, 0.070, 3.0),
+      arcPoints(0.11, 0.152, 0.475, 0.126, 0.14, 1.40, 4.70, 20, 0.062, 4.2),
+      arcPoints(-0.04, 0.180, 0.625, 0.112, -0.02, 3.35, 5.75, 20, 0.050, 5.1),
+      arcPoints(0.07, 0.018, 0.335, 0.108, 0.05, 0.42, 2.95, 17, 0.075, 2.4),
+      arcPoints(-0.26, 0.148, 0.260, 0.115, 0.22, 3.00, 6.62, 18, 0.080, 0.9),
+      arcPoints(0.28, 0.168, 0.270, 0.100, -0.20, 2.70, 5.85, 17, 0.082, 1.2),
+      arcPoints(0.00, 0.070, 0.505, 0.150, 0.16, 5.00, 8.15, 20, 0.058, 3.8)
+    ];
+    for (let i = 0; i < coils.length; i++) {
+      drawStrand(coils[i], 0.038 + (i % 3) * 0.0045, 1, i * 0.7);
+    }
+
+    // Longer flowing strands across the front.
+    const flows = [
+      [[-0.65, 0.162], [-0.47, 0.226], [-0.28, 0.153], [-0.10, 0.214], [0.10, 0.160], [0.31, 0.222], [0.56, 0.171]],
+      [[-0.59, 0.255], [-0.40, 0.168], [-0.18, 0.250], [0.04, 0.188], [0.26, 0.276], [0.48, 0.212]],
+      [[-0.52, -0.052], [-0.31, 0.030], [-0.08, -0.022], [0.14, 0.058], [0.35, 0.018], [0.53, 0.098]],
+      [[-0.34, 0.262], [-0.13, 0.198], [0.06, 0.279], [0.25, 0.226], [0.43, 0.268]]
+    ];
+    for (let i = 0; i < flows.length; i++) {
+      drawStrand(flows[i], 0.035 + (i % 2) * 0.004, 0.98, 2 + i);
+    }
+
+    // A few fine inner strands for depth.
+    const fine = [
+      arcPoints(-0.03, 0.100, 0.46, 0.14, 0.05, 1.0, 4.6, 18, 0.07, 1.3),
+      arcPoints(0.05, 0.075, 0.39, 0.11, -0.10, 4.6, 7.9, 18, 0.08, 2.7),
+      [[-0.48, 0.108], [-0.25, 0.168], [-0.02, 0.116], [0.20, 0.176], [0.42, 0.130]]
+    ];
+    for (let i = 0; i < fine.length; i++) {
+      drawStrand(fine[i], 0.024, 0.92, 4 + i);
+    }
+
+    // Glossy wet highlights where the broth catches the grain of the noodles.
+    for (let i = 0; i < 3; i++) {
+      const pts = coils[i + 2];
+      const hi = pts.map((p, j) => [
+        p[0] + Math.sin(j * 0.7 + i) * 0.008 - 0.006,
+        p[1] - 0.012
+      ]);
+      traceSpline(g, hi);
+      g.strokeStyle = 'rgba(255,252,225,0.36)';
+      g.lineWidth = 0.008;
+      g.stroke();
+    }
+
+    g.restore();
+  }
+
+  function drawToppings(g) {
+    // Whole shiitake cap, center-left/back.
+    drawShiitake(g, -0.185, -0.010, 0.205, 0.108, -0.16);
+
+    // Sliced mushroom, right-front.
+    drawMushroomSlice(g, 0.385, 0.144, 0.178, 0.088, -0.20);
+
+    // Seared tofu cubes, left/front.
+    drawTofuCube(g, -0.425, 0.125, 0.195, 0.145);
+    drawTofuCube(g, -0.235, 0.205, 0.175, 0.128);
+
+    // Sweet corn kernels, mostly right/front.
+    const corn = [
+      [0.585, 0.060, 0.041, 0.3], [0.540, 0.118, 0.039, -0.4], [0.488, 0.004, 0.036, 0.9],
+      [0.610, 0.144, 0.038, 1.1], [0.445, 0.246, 0.039, -0.7], [0.338, 0.276, 0.036, 0.2],
+      [0.515, 0.192, 0.035, 0.8], [0.602, 0.010, 0.032, -0.2], [0.355, 0.214, 0.033, 1.5],
+      [0.463, 0.102, 0.034, -1.1], [0.274, 0.246, 0.031, 0.6], [0.552, 0.236, 0.031, -0.9]
+    ];
+    for (let i = 0; i < corn.length; i++) {
+      drawCornKernel(g, corn[i][0], corn[i][1], corn[i][2], corn[i][3]);
+    }
+
+    // Glossy chili-oil beads riding on top of the noodles and broth.
+    const chiliPools = [
+      [ 0.065,  0.175, 0.060, 0.78],
+      [ 0.312,  0.060, 0.050, 0.67],
+      [ 0.410,  0.238, 0.044, 0.63],
+      [-0.155,  0.195, 0.043, 0.58],
+      [ 0.010,  0.280, 0.036, 0.60],
+      [ 0.545,  0.155, 0.033, 0.56],
+      [-0.362, -0.050, 0.031, 0.52]
+    ];
+    for (let i = 0; i < chiliPools.length; i++) {
+      const [x, y, sz, al] = chiliPools[i];
+      g.fillStyle = 'rgba(68,18,3,0.34)';
+      g.beginPath();
+      g.ellipse(x + 0.007, y + 0.008, sz * 1.02, sz * 0.46, 0, 0, TAU);
+      g.fill();
+
+      const pg = g.createRadialGradient(x - sz * 0.26, y - sz * 0.12, 0, x, y, sz * 1.08);
+      pg.addColorStop(0.00, `rgba(255,112,28,${al})`);
+      pg.addColorStop(0.34, `rgba(215,52,9,${al})`);
+      pg.addColorStop(0.72, `rgba(151,27,4,${al * 0.90})`);
+      pg.addColorStop(1.00, 'rgba(88,14,2,0)');
+      g.fillStyle = pg;
+      g.beginPath();
+      g.ellipse(x, y, sz, sz * 0.47, 0, 0, TAU);
+      g.fill();
+
+      g.fillStyle = `rgba(255,157,49,${al * 0.58})`;
+      g.beginPath();
+      g.ellipse(x - sz * 0.10, y - sz * 0.20, sz * 0.54, sz * 0.115, -0.12, 0, TAU);
+      g.fill();
+
+      g.fillStyle = 'rgba(255,242,205,0.76)';
+      g.beginPath();
+      g.ellipse(x - sz * 0.36, y - sz * 0.145, sz * 0.14, sz * 0.065, -0.32, 0, TAU);
+      g.fill();
+    }
+
+    // Scallions distributed across the bowl. The bobbing ones are omitted here
+    // and drawn live by drawFloaters().
+    const movingScallions = new Set([2, 3, 6, 7, 12, 15, 17]);
+    const scallions = [
+      [0.03, 0.855, 0.048, 0.028, -0.30, false, false],
+      [-0.520, 0.085, 0.043, 0.026, 0.50, false, false],
+      [-0.235, 0.300, 0.040, 0.023, -0.15, true, false],
+      [0.160, 0.330, 0.045, 0.026, 0.25, false, false],
+      [0.365, 0.135, 0.043, 0.024, -0.55, false, true],
+      [0.328, 0.086, 0.038, 0.022, 0.85, true, false],
+      [-0.105, -0.125, 0.041, 0.023, 0.12, false, false],
+      [0.130, 0.118, 0.046, 0.026, -0.40, false, false],
+      [0.610, 0.082, 0.039, 0.022, 0.65, true, true],
+      [-0.365, 0.206, 0.041, 0.024, 1.05, false, false],
+      [-0.605, -0.005, 0.037, 0.021, -0.20, true, false],
+      [0.265, 0.290, 0.043, 0.024, 0.40, false, false],
+      [-0.130, 0.042, 0.039, 0.022, -0.80, false, true],
+      [0.455, 0.185, 0.038, 0.021, 0.30, true, false],
+      [-0.525, 0.238, 0.036, 0.020, -0.45, false, false],
+      [0.058, 0.228, 0.042, 0.024, 0.18, false, false],
+      [-0.305, 0.112, 0.037, 0.021, 0.72, true, false],
+      [0.232, 0.008, 0.035, 0.020, -0.22, false, false]
+    ];
+    // Normalize source positions to actual bowl units: x in [-0.66, 0.66], y in [-0.18, 0.33]
+    for (let i = 0; i < scallions.length; i++) {
+      if (movingScallions.has(i)) continue;
+      const sc = scallions[i];
+      const x = sc[0] * 1.06;
+      const y = -0.065 + sc[1] * 0.40;
+      drawScallionRing(g, x, y, sc[2], sc[3], sc[4], sc[5], sc[6]);
+    }
+
+    // Sesame seeds.
+    const sesameRng = mulberry32(3744);
+    for (let i = 0; i < 34; i++) {
+      const a = sesameRng() * TAU;
+      const rr = Math.sqrt(sesameRng()) * 0.88;
+      const x = Math.cos(a) * SHAPE.brothRx * rr;
+      const y = SHAPE.brothY + Math.sin(a) * SHAPE.brothRy * rr;
+      const rot = sesameRng() * TAU;
+      const len = 0.011 + sesameRng() * 0.007;
+      g.fillStyle = 'rgba(41,16,4,0.30)';
+      g.beginPath();
+      g.ellipse(x + 0.003, y + 0.005, len, len * 0.46, rot, 0, TAU);
+      g.fill();
+      g.fillStyle = sesameRng() < 0.25 ? '#f3e3ad' : '#fff1c4';
+      g.beginPath();
+      g.ellipse(x, y, len, len * 0.44, rot, 0, TAU);
+      g.fill();
+      g.fillStyle = 'rgba(255,253,230,0.42)';
+      g.beginPath();
+      g.ellipse(x - len * 0.22, y - len * 0.16, len * 0.36, len * 0.16, rot, 0, TAU);
+      g.fill();
+    }
+
+    // Chili oil droplets and tiny golden beads on top.
+    const chiliRng = mulberry32(8842);
+    for (let i = 0; i < 18; i++) {
+      const a = chiliRng() * TAU;
+      const rr = Math.sqrt(chiliRng()) * 0.84;
+      const x = Math.cos(a) * SHAPE.brothRx * rr;
+      const y = SHAPE.brothY + Math.sin(a) * SHAPE.brothRy * rr;
+      const size = 0.011 + chiliRng() * 0.020;
+      g.fillStyle = `rgba(117,24,4,${0.38 + chiliRng() * 0.22})`;
+      g.beginPath();
+      g.ellipse(x + 0.003, y + 0.004, size, size * 0.48, 0, 0, TAU);
+      g.fill();
+      g.fillStyle = `rgba(224,69,12,${0.68 + chiliRng() * 0.20})`;
+      g.beginPath();
+      g.ellipse(x, y, size * 0.86, size * 0.42, 0, 0, TAU);
+      g.fill();
+      g.fillStyle = 'rgba(255,170,65,0.62)';
+      g.beginPath();
+      g.ellipse(x - size * 0.25, y - size * 0.10, size * 0.30, size * 0.13, 0, 0, TAU);
+      g.fill();
+      g.fillStyle = 'rgba(255,248,212,0.72)';
+      g.beginPath();
+      g.ellipse(x - size * 0.38, y - size * 0.17, size * 0.08, size * 0.045, 0, 0, TAU);
+      g.fill();
+    }
+
+    // Warm final glints on a few toppings.
+    g.save();
+    g.globalCompositeOperation = 'screen';
+    let glint1 = g.createRadialGradient(-0.30, 0.03, 0, -0.30, 0.03, 0.20);
+    glint1.addColorStop(0, 'rgba(255,245,205,0.20)');
+    glint1.addColorStop(1, 'rgba(255,220,150,0)');
+    g.fillStyle = glint1;
+    g.beginPath();
+    g.ellipse(-0.30, 0.03, 0.22, 0.12, -0.1, 0, TAU);
+    g.fill();
+    g.restore();
+  }
+
+  function buildBowlLayer() {
+    const box = bowlBox();
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(box.boxW * DPR));
+    c.height = Math.max(1, Math.round(box.boxH * DPR));
+    const g = c.getContext('2d');
+
+    // Normalized bowl coordinate system: origin at bowl rim center, unit = R.
+    const e = (scene.cx - box.boxX) * DPR;
+    const f = (scene.cy - box.boxY) * DPR;
+    g.setTransform(DPR * scene.R, 0, 0, DPR * scene.R, e, f);
+
+    drawBowlCeramic(g);
+    drawRimAndInterior(g);
+    drawBrothBase(g);
+
+    // Nori and greens stand up from the bowl and are allowed to break the rim line.
+    drawNori(g);
+    drawGreens(g);
+
+    // Noodles sit in the broth, clipped cleanly to its surface.
+    drawNoodles(g);
+
+    // Toppings pile on top.
+    drawToppings(g);
+
+    return {
+      canvas: c,
+      boxX: box.boxX,
+      boxY: box.boxY,
+      boxW: c.width / DPR,
+      boxH: c.height / DPR
+    };
+  }
+
+  // ---------- live steam ----------
+  function drawSteam(g, t, pointerActive) {
+    const { cx, cy, R } = scene;
+    g.save();
+    g.globalCompositeOperation = 'screen';
+
+    // Soft heat glow at the base of the plume.
+    const pulse = 0.5 + 0.5 * Math.sin(t * 0.6);
+    g.globalAlpha = 0.085 + pulse * 0.018;
+    g.drawImage(sprites.glow, cx - R * 0.85, cy - R * 0.70, R * 1.70, R * 1.42);
+
+    for (let c = 0; c < steamColumns.length; c++) {
+      const col = steamColumns[c];
+      const sprite = col.thin ? sprites.steamThin : sprites.steam;
+
+      for (let j = 0; j < col.puffs.length; j++) {
+        const p = col.puffs[j];
+        let prog = fract(t * col.speed + p.offset);
+        if (prog <= 0.001 || prog >= 0.999) continue;
+
+        const wave1 = Math.sin(prog * col.freq + col.phase + t * 0.34);
+        const wave2 = Math.sin(prog * col.freq * 2.17 - t * 0.47 + p.phaseVar);
+        const wave3 = Math.sin(prog * 8.2 + p.phaseVar * 1.7 + t * 0.21);
+
+        const envelope = smoothstep(0, 0.12, prog) * Math.pow(1 - prog, 0.90);
+        let x = cx + (col.u + p.drift * prog) * R
+          + wave1 * col.amp * (0.24 + 0.92 * prog)
+          + wave2 * col.amp * 0.26 * prog
+          + wave3 * col.spread * 0.45 * (0.2 + prog);
+        let y = cy + (col.vStart - prog * (col.rise / R)) * R;
+
+        let alpha = col.alpha * envelope;
+
+        // Gentle interactive air current: the pointer draws and nudges the vapor.
+        if (pointerActive && pointers.energy > 0.01) {
+          const dx = x - pointers.x;
+          const dy = y - pointers.y;
+          const dist2 = dx * dx + dy * dy;
+          const radius = R * 0.62;
+          const infl = Math.exp(-dist2 / (radius * radius)) * pointers.energy;
+          if (infl > 0.002) {
+            x += (pointers.x - x) * 0.30 * infl + pointers.vx * 1.15 * infl;
+            y += (pointers.y - y) * 0.10 * infl + pointers.vy * 0.38 * infl;
+            alpha *= 1 + infl * 1.15;
+          }
+        }
+
+        const size = R * (col.thin ? 0.048 + 0.165 * prog : 0.092 + 0.335 * prog) * p.sizeVar;
+        if (alpha < 0.002 || size < 0.6) continue;
+
+        g.globalAlpha = Math.min(0.42, alpha);
+        g.drawImage(
+          sprite,
+          x - size,
+          y - size * 1.22,
+          size * 2.0,
+          size * 2.55
+        );
+      }
+    }
+    g.restore();
+  }
+
+  function drawMotes(g, t) {
+    const { R } = scene;
+    g.save();
+    g.globalCompositeOperation = 'screen';
+    for (let i = 0; i < motes.length; i++) {
+      const m = motes[i];
+      const x = m.x + Math.sin(t * m.sx + m.phase) * m.ax + Math.sin(t * m.sx * 0.41 + m.phase * 2.1) * m.ax * 0.35;
+      const y = m.y + Math.cos(t * m.sy + m.phase * 1.3) * m.ay;
+      const twinkle = 0.55 + 0.45 * Math.sin(t * m.tw + m.phase);
+      const a = m.alpha * twinkle;
+      if (a < 0.01) continue;
+      const s = m.size * (1 + 0.25 * twinkle);
+      g.globalAlpha = a;
+      g.drawImage(sprites.mote, x - s * 2.6, y - s * 2.6, s * 5.2, s * 5.2);
+    }
+    g.restore();
+  }
+
+  // ---------- interaction: pointer light, broth glints and ripples ----------
+  function updatePointer(dt) {
+    const p = pointers;
+    if (!p.active) {
+      p.energy += (0 - p.energy) * Math.min(1, dt * 3);
+      return;
+    }
+    const follow = 1 - Math.exp(-dt * 11);
+    const dx = p.tx - p.x;
+    const dy = p.ty - p.y;
+    const stepX = dx * follow;
+    const stepY = dy * follow;
+    p.x += stepX;
+    p.y += stepY;
+    p.vx += (stepX - p.vx) * 0.32;
+    p.vy += (stepY - p.vy) * 0.32;
+    p.energy += (1 - p.energy) * Math.min(1, dt * 3.2);
+  }
+
+  function spawnRipple(x, y, strength) {
+    ripples.push({ x, y, age: 0, life: 1.35, strength: strength || 1 });
+    if (ripples.length > 18) ripples.shift();
+  }
+
+  function updateRipples(dt) {
+    for (let i = ripples.length - 1; i >= 0; i--) {
+      ripples[i].age += dt;
+      if (ripples[i].age >= ripples[i].life) ripples.splice(i, 1);
+    }
+    if (time > nextAmbientRipple) {
+      const a = Math.random() * TAU;
+      const rad = Math.sqrt(Math.random()) * 0.7;
+      const x = scene.cx + Math.cos(a) * rad * SHAPE.brothRx * scene.R;
+      const y = scene.cy + (SHAPE.brothY + Math.sin(a) * rad * SHAPE.brothRy) * scene.R;
+      spawnRipple(x, y, 0.55);
+      nextAmbientRipple = time + 2.3 + Math.random() * 2.6;
+    }
+  }
+
+  function drawFloaters(g, t) {
+    const { cx, cy, R } = scene;
+    g.save();
+    // Keep the floating garnish within the broth.
+    g.beginPath();
+    g.ellipse(cx, cy + SHAPE.brothY * R, SHAPE.brothRx * R * 0.97, SHAPE.brothRy * R * 0.97, 0, 0, TAU);
+    g.clip();
+    g.translate(cx, cy);
+    g.scale(R, R);
+
+    for (let i = 0; i < floaters.length; i++) {
+      const f = floaters[i];
+      const bob = Math.sin(t * f.speed + f.phase) * f.bob;
+      let x = f.x + Math.cos(t * f.speed * 0.62 + f.phase * 1.4) * f.bob * 0.55;
+      let y = f.y + bob;
+      let rot = f.rot + Math.sin(t * f.speed * 0.78 + f.phase) * f.sway;
+
+      if (pointers.energy > 0.01) {
+        const dx = x - (pointers.x - cx) / R;
+        const dy = y - (pointers.y - cy) / R;
+        const infl = Math.exp(-(dx * dx + dy * dy) / 0.045) * pointers.energy;
+        x += (pointers.x - cx) / R * 0.0025 * infl;
+        y += (pointers.y - cy) / R * 0.0012 * infl;
+        rot += pointers.vx * 0.003 * infl;
+      }
+      drawScallionRing(g, x, y, f.rx, f.ry, rot, f.pale, f.partial);
+    }
+    g.restore();
+  }
+
+  function drawBrothDynamics(g, t) {
+    const { cx, cy, R } = scene;
+    const bx = cx + SHAPE.brothX * R;
+    const by = cy + SHAPE.brothY * R;
+    const brx = SHAPE.brothRx * R;
+    const bry = SHAPE.brothRy * R;
+
+    // Pointer proximity to the bowl (used to modulate the interactive sheen).
+    let prox = 0;
+    if (pointers.active) {
+      const nx = (pointers.x - bx) / (brx * 1.35);
+      const ny = (pointers.y - by) / (bry * 1.65);
+      const d = Math.sqrt(nx * nx + ny * ny);
+      prox = clamp(1 - d, 0, 1) * pointers.energy;
+    }
+
+    g.save();
+    g.beginPath();
+    g.ellipse(bx, by, brx * 0.985, bry * 0.985, 0, 0, TAU);
+    g.clip();
+
+    // Moving warm light from the pointer across the surface of the dish.
+    if (prox > 0.005) {
+      g.save();
+      g.globalCompositeOperation = 'screen';
+      g.globalAlpha = 0.30 * prox;
+      const gs = R * 1.10;
+      g.drawImage(sprites.glow, pointers.x - gs, pointers.y - gs * 0.72, gs * 2, gs * 1.44);
+      g.restore();
+    }
+
+    // Specular glints across the broth. In reduced-motion mode this is called
+    // with a frozen timestamp, so they remain still highlights.
+    g.save();
+    g.globalCompositeOperation = 'screen';
+    for (let i = 0; i < glints.length; i++) {
+      const gl = glints[i];
+      const gx = cx + gl.u * R;
+      const gy = cy + gl.v * R;
+      const wobble = 0.5 + 0.5 * Math.sin(t * gl.speed + gl.phase);
+      let a = gl.base * (0.30 + 0.70 * wobble);
+      if (prox > 0.005) {
+        const dx = gx - pointers.x;
+        const dy = gy - pointers.y;
+        const infl = Math.exp(-(dx * dx + dy * dy) / (R * R * 0.12)) * prox;
+        a += infl * 0.42;
+      }
+      if (a < 0.02) continue;
+      g.globalAlpha = Math.min(0.65, a);
+      const s = gl.size * (0.90 + 0.32 * wobble);
+      g.drawImage(sprites.glint, gx - s, gy - s * 0.62, s * 2, s * 1.24);
+    }
+    g.restore();
+
+    // Expanding ripples, clipped to the broth surface.
+    for (let i = 0; i < ripples.length; i++) {
+      const rp = ripples[i];
+      const f = clamp(rp.age / rp.life, 0, 1);
+      const radius = R * (0.018 + 0.235 * f * f * (3 - 2 * f));
+      const alpha = (1 - f) * (1 - f) * 0.34 * rp.strength;
+      if (alpha < 0.006) continue;
+      g.strokeStyle = `rgba(255,237,196,${alpha})`;
+      g.lineWidth = Math.max(0.65, R * 0.010 * (1 - f) + 0.5);
+      g.beginPath();
+      g.ellipse(rp.x, rp.y, radius, radius * 0.34, 0, 0, TAU);
+      g.stroke();
+
+      g.strokeStyle = `rgba(255,174,78,${alpha * 0.42})`;
+      g.lineWidth = Math.max(0.5, R * 0.006 * (1 - f) + 0.4);
+      g.beginPath();
+      g.ellipse(rp.x, rp.y, radius * 0.62, radius * 0.21, 0, 0, TAU);
+      g.stroke();
+    }
+
+    g.restore();
+  }
+
+  // ---------- frame rendering ----------
+  function drawFrame(t, interactive) {
+    const { w, h, cx, cy, R } = scene;
+
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.drawImage(bgLayer, 0, 0, w, h);
+
+    // Ambient pointer glow behind the bowl (subtle, screen-blended).
+    if (interactive && pointers.energy > 0.01) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+      const pulse = 0.5 + 0.5 * Math.sin(t * 0.55);
+      const gs = R * 1.42;
+      ctx.globalAlpha = (0.10 + 0.025 * pulse) * pointers.energy;
+      ctx.drawImage(sprites.glow, pointers.x - gs, pointers.y - gs, gs * 2, gs * 2);
+      ctx.restore();
+    }
+
+    // Very gentle heartbeat of warmth behind the bowl.
+    if (interactive) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+      const breathe = 0.5 + 0.5 * Math.sin(t * 0.44);
+      const gs = R * 1.85;
+      ctx.globalAlpha = 0.045 + breathe * 0.018;
+      ctx.drawImage(sprites.glow, cx - gs * 0.78, cy - R * 0.72 - gs * 0.55, gs * 1.56, gs * 1.1);
+      ctx.restore();
+    }
+
+    // The star of the scene.
+    ctx.drawImage(bowlLayer.canvas, bowlLayer.boxX, bowlLayer.boxY, bowlLayer.boxW, bowlLayer.boxH);
+
+    // The pointer casts a soft warm wash across the ceramic rim and the top of the dish.
+    if (interactive && pointers.energy > 0.01) {
+      const nx = (pointers.x - cx) / (R * 0.98);
+      const ny = (pointers.y - cy) / (R * 0.42);
+      const near = clamp(1.30 - Math.sqrt(nx * nx + ny * ny), 0, 1) * pointers.energy;
+      if (near > 0.01) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, SHAPE.rimRx * R, SHAPE.rimRy * R, 0, 0, TAU);
+        ctx.clip();
+        ctx.globalCompositeOperation = 'screen';
+        const gs = R * 0.86;
+        ctx.globalAlpha = 0.10 * near;
+        ctx.drawImage(sprites.glow, pointers.x - gs, pointers.y - gs * 0.78, gs * 2, gs * 1.56);
+        ctx.restore();
+      }
+    }
+
+    // Living broth details.
+    drawBrothDynamics(ctx, t);
+
+    // Buoyant scallion rings drifting gently on the surface.
+    drawFloaters(ctx, t);
+
+    // Floating warm dust (frozen in place for reduced-motion stills).
+    drawMotes(ctx, t);
+
+    // Layered steam (also baked into the still reduced-motion frame).
+    drawSteam(ctx, t, interactive && pointers.energy > 0.02);
+
+    // A whisper of foreground warmth and vignette to seat the steam in the scene.
+    ctx.save();
+    const fg = ctx.createRadialGradient(cx, cy - R * 0.38, R * 0.15, cx, cy - R * 0.20, Math.max(w, h) * 0.70);
+    fg.addColorStop(0.00, 'rgba(255,172,86,0.025)');
+    fg.addColorStop(0.42, 'rgba(0,0,0,0)');
+    fg.addColorStop(0.78, 'rgba(0,0,0,0.18)');
+    fg.addColorStop(1.00, 'rgba(1,2,4,0.56)');
+    ctx.fillStyle = fg;
+    ctx.fillRect(0, 0, w, h);
+    ctx.restore();
+  }
+
+  // ---------- lifecycle ----------
+  function resize() {
+    W = Math.max(1, window.innerWidth);
+    H = Math.max(1, window.innerHeight);
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+
+    canvas.width = Math.round(W * DPR);
+    canvas.height = Math.round(H * DPR);
+    canvas.style.width = W + 'px';
+    canvas.style.height = H + 'px';
+
+    scene = computeLayout();
+    buildSteamAndParticles();
+    bgLayer = buildBackground();
+    bowlLayer = buildBowlLayer();
+
+    if (!pointers.active) {
+      pointers.x = scene.cx - scene.R * 0.48;
+      pointers.y = scene.cy - scene.R * 0.44;
+      pointers.tx = pointers.x;
+      pointers.ty = pointers.y;
+    }
+
+    if (reduced) {
+      drawStatic();
+    }
+  }
+
+  function drawStatic() {
+    if (!scene || !bgLayer || !bowlLayer) return;
+    drawFrame(frozenTime, false);
+  }
+
+  function start() {
+    if (running || reduced) return;
+    running = true;
+    lastTs = performance.now();
+    rafId = requestAnimationFrame(loop);
+  }
+
+  function stop() {
+    running = false;
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = 0;
+  }
+
+  function loop(ts) {
+    if (!running) return;
+    if (reduced || document.hidden) {
+      stop();
+      return;
+    }
+    const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
+    lastTs = ts;
+    time += dt;
+
+    updatePointer(dt);
+    updateRipples(dt);
+    drawFrame(time, true);
+
+    rafId = requestAnimationFrame(loop);
+  }
+
+  function applyReducedMotionPreference() {
+    reduced = reducedMotionQuery.matches;
+    if (reduced) {
+      stop();
+      time = 0;
+      pointers.active = false;
+      pointers.energy = 0;
+      drawStatic();
+    } else {
+      start();
+    }
+  }
+
+  // ---------- pointer events ----------
+  function setPointerPosition(e) {
+    const rect = canvas.getBoundingClientRect();
+    pointers.tx = e.clientX - rect.left;
+    pointers.ty = e.clientY - rect.top;
+    if (!pointers.active) {
+      pointers.x = pointers.tx;
+      pointers.y = pointers.ty;
+      pointers.vx = 0;
+      pointers.vy = 0;
+      pointers.active = true;
+    }
+    pointers.inside = true;
+  }
+
+  canvas.addEventListener('pointerenter', (e) => {
+    setPointerPosition(e);
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    const prevX = pointers.tx;
+    const prevY = pointers.ty;
+    setPointerPosition(e);
+    if (reduced) return;
+    if (pointers.energy < 0.2) return;
+
+    // Spawn a ripple when moving over the broth.
+    const now = tSinceLastMove();
+    if (now - pointers.lastMoveTs > 90) {
+      const { cx, cy, R } = scene;
+      const bx = cx + SHAPE.brothX * R;
+      const by = cy + SHAPE.brothY * R;
+      const brx = SHAPE.brothRx * R;
+      const bry = SHAPE.brothRy * R;
+      const nx = (pointers.tx - bx) / (brx * 0.93);
+      const ny = (pointers.ty - by) / (bry * 0.93);
+      const moved = Math.hypot(pointers.tx - prevX, pointers.ty - prevY);
+      if (nx * nx + ny * ny < 1 && moved > 2.5) {
+        spawnRipple(pointers.tx, pointers.ty, 0.9);
+        pointers.lastMoveTs = now;
+      }
+    }
+  });
+  canvas.addEventListener('pointerdown', (e) => {
+    setPointerPosition(e);
+    if (reduced) return;
+    // Touch / click gives a deliberate ripple if inside the broth.
+    const { cx, cy, R } = scene;
+    const bx = cx + SHAPE.brothX * R;
+    const by = cy + SHAPE.brothY * R;
+    const brx = SHAPE.brothRx * R;
+    const bry = SHAPE.brothRy * R;
+    const nx = (pointers.tx - bx) / (brx * 0.95);
+    const ny = (pointers.ty - by) / (bry * 0.95);
+    if (nx * nx + ny * ny < 1) spawnRipple(pointers.tx, pointers.ty, 1.25);
+  });
+  canvas.addEventListener('pointerleave', () => {
+    pointers.inside = false;
+    pointers.active = false;
+    pointers.vx = 0;
+    pointers.vy = 0;
+  });
+  canvas.addEventListener('pointercancel', () => {
+    pointers.inside = false;
+    pointers.active = false;
+    pointers.vx = 0;
+    pointers.vy = 0;
+  });
+  window.addEventListener('blur', () => {
+    pointers.inside = false;
+    pointers.active = false;
+    pointers.vx = 0;
+    pointers.vy = 0;
+  });
+
+  function tSinceLastMove() {
+    return performance.now();
+  }
+
+  window.addEventListener('resize', () => {
+    resize();
+    if (reduced) drawStatic();
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      stop();
+    } else if (!reduced) {
+      start();
+    }
+  });
+
+  if (typeof reducedMotionQuery.addEventListener === 'function') {
+    reducedMotionQuery.addEventListener('change', applyReducedMotionPreference);
+  } else if (typeof reducedMotionQuery.addListener === 'function') {
+    reducedMotionQuery.addListener(applyReducedMotionPreference);
+  }
+
+  // ---------- boot ----------
+  buildSprites();
+  resize();
+  if (!reduced) start();
+})();
+</script>
+</body>
+</html>

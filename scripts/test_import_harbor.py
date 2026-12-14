@@ -70,6 +70,13 @@ class UserTextTest(unittest.TestCase):
         self.assertEqual(user_text(message), INSTRUCTION)
         self.assertEqual(user_text(INSTRUCTION), INSTRUCTION)
 
+    def test_unwraps_mini_swe_agent_issue_template(self):
+        message = (
+            f"Please solve this issue: {INSTRUCTION}\n\n\n"
+            "You can execute bash commands and edit files to implement the changes."
+        )
+        self.assertEqual(user_text(message), INSTRUCTION)
+
 
 class UsageTest(unittest.TestCase):
     def test_maps_atif_final_metrics(self):

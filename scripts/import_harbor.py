@@ -39,6 +39,7 @@ HARNESS_NAMES = {
     "codex": "Codex",
     "antigravity-cli": "Antigravity CLI",
     "pi": "Pi",
+    "mini-swe-agent": "Mini SWE Agent",
 }
 
 
@@ -57,14 +58,19 @@ def collected_artifact(trial: Path) -> Path:
     return artifact
 
 
-# Antigravity wraps the user's prompt and appends harness metadata blocks.
-USER_REQUEST = re.compile(r"<USER_REQUEST>\n?(.*?)\n*</USER_REQUEST>", re.DOTALL)
+# Antigravity wraps the user's prompt and appends harness metadata blocks; Mini SWE
+# agent puts it between "Please solve this issue:" and its workflow guide.
+USER_REQUEST = re.compile(
+    r"<USER_REQUEST>\n?(.*?)\n*</USER_REQUEST>"
+    r"|\APlease solve this issue: (.*?)\s*\n\nYou can execute bash commands",
+    re.DOTALL,
+)
 
 
 def user_text(message: Any) -> str:
     text = message if isinstance(message, str) else content_text(message)
     match = USER_REQUEST.search(text)
-    return match.group(1) if match else text
+    return (match.group(1) or match.group(2)) if match else text
 
 
 def transcript_events(steps: list[dict]) -> tuple[list[dict], int]:

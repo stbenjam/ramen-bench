@@ -163,7 +163,13 @@
     "amazon/ergo-1.0/high/run.json",
     "amazon/ergo-1.0/medium/run.json",
     "amazon/ergo-1.0/low/run.json",
-    "amazon/ergo-1.0/none/run.json"
+    "amazon/ergo-1.0/none/run.json",
+    "deepseek/deepseek-v4.1-flash-1214/max/run.json",
+    "deepseek/deepseek-v4.1-flash-1214/xhigh/run.json",
+    "deepseek/deepseek-v4.1-flash-1214/high/run.json",
+    "deepseek/deepseek-v4.1-flash-1214/medium/run.json",
+    "deepseek/deepseek-v4.1-flash-1214/low/run.json",
+    "deepseek/deepseek-v4.1-flash-1214/none/run.json"
   ],
   "modelAddedAt": {
     "anthropic/sonnet-5.5": "2026-09-28T16:30:18-04:00",
@@ -200,7 +206,8 @@
     "qwen/qwen3.8-27b": "2026-11-21T17:02:02.630664Z",
     "amazon/ergo-1.0": "2026-12-01T23:15:38.497735Z",
     "z.ai/glm-5.4": "2026-12-04T20:10:35.446779Z",
-    "openai/gpt-6.3-astra": "2026-12-11T19:32:42.670680Z"
+    "openai/gpt-6.3-astra": "2026-12-11T19:32:42.670680Z",
+    "deepseek/deepseek-v4.1-flash-1214": "2026-12-14T16:09:11.376450Z"
   },
   "warnings": {
     "google/gemini-4-carbon/high": "This ramen has been reported to freeze or crash some browsers."

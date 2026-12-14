@@ -48,6 +48,7 @@ CURRENT_PROMPT = (ROOT / "PROMPT.md").read_text().strip()
 BENCHMARK_PROMPTS = (CURRENT_PROMPT, PROMPT)
 
 DISPLAY_NAMES = {
+    "deepseek-v4.1-flash-1214": "DeepSeek V4.1 Flash 1214",
     "gpt-6.3-astra": "GPT 6.3 Astra",
     "glm-5.4": "GLM-5.4",
     "ergo-1.0": "Ergo 1.0",
@@ -82,6 +83,7 @@ VENDOR_DISPLAY_NAMES = {
     "qwen": "Qwen",
     "moonshotai": "Moonshot AI",
     "amazon": "Amazon",
+    "deepseek": "DeepSeek",
 }
 EFFORT_NAMES = {
     "none": "None",

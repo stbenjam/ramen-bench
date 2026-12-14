@@ -657,6 +657,30 @@
     "amazon/ergo-1.0/none": {
       "reward": 1,
       "violations": []
+    },
+    "deepseek/deepseek-v4.1-flash-1214/max": {
+      "reward": 1,
+      "violations": []
+    },
+    "deepseek/deepseek-v4.1-flash-1214/xhigh": {
+      "reward": 1,
+      "violations": []
+    },
+    "deepseek/deepseek-v4.1-flash-1214/high": {
+      "reward": 1,
+      "violations": []
+    },
+    "deepseek/deepseek-v4.1-flash-1214/medium": {
+      "reward": 1,
+      "violations": []
+    },
+    "deepseek/deepseek-v4.1-flash-1214/low": {
+      "reward": 1,
+      "violations": []
+    },
+    "deepseek/deepseek-v4.1-flash-1214/none": {
+      "reward": 1,
+      "violations": []
     }
   }
 }
