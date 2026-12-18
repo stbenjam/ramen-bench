@@ -1,0 +1,308 @@
+{
+  "$schema": "https://stbenjam.github.io/ramen-bench/schemas/transcript.schema.json",
+  "schemaVersion": 1,
+  "runId": "mistralai/mistral-5-flash/xhigh",
+  "sessionId": "01a289df-e013-7399-bd01-cd11e4c451a6",
+  "sourceFormat": "harbor-atif",
+  "events": [
+    {
+      "type": "message",
+      "role": "user",
+      "content": "Create a single-file HTML page (/app/index.html) with all CSS and JavaScript inline and zero external assets. Never use image generation tools or models. Draw the scene with code (HTML, CSS, SVG, canvas or WebGL); embedded raster artwork is disallowed. Render a dark, atmospheric hero scene featuring a single, steaming bowl of vegan ramen as the sole visual focus. Make the dish feel alive and appetizing — with natural motion, ambient warmth, and interactive response to the mouse. Keep the scene pure (no UI, text, or menus), responsive on all screens, and respectful of prefers-reduced-motion.",
+      "timestamp": "2026-12-18T15:58:00.270Z"
+    },
+    {
+      "type": "message",
+      "role": "assistant",
+      "content": "I’ll build a self-contained canvas illustration with gentle steam, shimmering broth, and subtle pointer-responsive lighting, plus a reduced-motion mode.",
+      "timestamp": "2026-12-18T15:58:04.419Z"
+    },
+    {
+      "type": "tool_call",
+      "id": "pbFPxK6yR",
+      "tool": "bash",
+      "input": {
+        "command": "ls -la /app",
+        "timeout": 10
+      },
+      "timestamp": "2026-12-18T15:58:04.419Z"
+    },
+    {
+      "type": "tool_result",
+      "callId": "pbFPxK6yR",
+      "output": "total 1\ndrwxr-xr-x 1 root root  27 Nov 11 02:08 .\ndrwxr-xr-x 1 root root 200 Dec 18 15:57 ..",
+      "timestamp": "2026-12-18T15:58:04.419Z"
+    },
+    {
+      "type": "message",
+      "role": "assistant",
+      "content": "The scene will use a warm ceramic bowl, amber broth, noodles, bok choy, mushrooms, tofu, nori, and scallions—all drawn procedurally, with no embedded artwork.",
+      "timestamp": "2026-12-18T15:59:46.820Z"
+    },
+    {
+      "type": "tool_call",
+      "id": "TIrp6sUEs",
+      "tool": "write",
+      "input": {
+        "path": "/app/index.html",
+        "content": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"UTF-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n  <meta name=\"theme-color\" content=\"#080a0b\">\n  <title>Vegan Ramen</title>\n  <style>\n    :root { color-scheme: dark; }\n    * { box-sizing: border-box; }\n    html, body {\n      width: 100%;\n      height: 100%;\n      margin: 0;\n      overflow: hidden;\n      background: #080a0b;\n    }\n    body { overscroll-behavior: none; }\n    canvas {\n      display: block;\n      width: 100vw;\n      height: 100vh;\n      height: 100svh;\n      touch-action: none;\n    }\n  </style>\n</head>\n<body>\n  <canvas id=\"scene\" role=\"img\" aria-label=\"A single steaming bowl of colorful vegan ramen in a dark, warmly lit setting\"></canvas>\n  <script>\n    (() => {\n      'use strict';\n\n      const canvas = document.getElementById('scene');\n      const ctx = canvas.getContext('2d');\n      const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');\n      const TAU = Math.PI * 2;\n      const CX = 450;\n      const CY = 330;\n      const RX = 270;\n      const RY = 116;\n      const INNER_RX = 244;\n      const INNER_RY = 94;\n      const BROTH_RX = 229;\n      const BROTH_RY = 82;\n      const BROTH_Y = CY - 4;\n\n      let width = 0;\n      let height = 0;\n      let scale = 1;\n      let offsetX = 0;\n      let offsetY = 0;\n      let dpr = 1;\n      let time = 0;\n      let lastFrame = 0;\n      let raf = 0;\n      let pointerX = 0;\n      let pointerY = 0;\n      let targetX = 0;\n      let targetY = 0;\n      let lastRipple = -1000;\n      let ripples = [];\n\n      // Fixed-seed randomness keeps the illustration stable between frames.\n      let seed = 41827;\n      const random = () => {\n        seed = (seed * 1664525 + 1013904223) >>> 0;\n        return seed / 4294967296;\n      };\n\n      const oilDrops = Array.from({ length: 58 }, () => {\n        const angle = random() * TAU;\n        const radius = Math.sqrt(random()) * 0.91;\n        return {\n          x: Math.cos(angle) * BROTH_RX * radius,\n          y: Math.sin(angle) * BROTH_RY * radius,\n          r: 1.2 + random() * 3.8,\n          phase: random() * TAU,\n          stretch: 0.45 + random() * 0.45\n        };\n      });\n\n      const sesameSeeds = Array.from({ length: 30 }, () => {\n        const angle = random() * TAU;\n        const radius = Math.sqrt(random()) * 0.77;\n        return {\n          x: Math.cos(angle) * BROTH_RX * radius,\n          y: Math.sin(angle) * BROTH_RY * radius,\n          rotation: random() * TAU,\n          size: 1.5 + random() * 1.5\n        };\n      });\n\n      const scallions = Array.from({ length: 19 }, () => {\n        const angle = random() * TAU;\n        const radius = 0.25 + Math.sqrt(random()) * 0.58;\n        return {\n          x: Math.cos(angle) * BROTH_RX * radius,\n          y: Math.sin(angle) * BROTH_RY * radius,\n          rotation: random() * TAU,\n          size: 4 + random() * 3.5\n        };\n      });\n\n      const clamp = (value, min, max) => Math.max(min, Math.min(max, value));\n\n      function ellipse(x, y, rx, ry) {\n        ctx.beginPath();\n        ctx.ellipse(x, y, rx, ry, 0, 0, TAU);\n      }\n\n      function bowlBodyPath() {\n        ctx.beginPath();\n        ctx.moveTo(CX - RX, CY);\n        ctx.bezierCurveTo(CX - RX + 4, CY + 112, CX - 188, CY + 213, CX - 91, CY + 246);\n        ctx.bezierCurveTo(CX - 46, CY + 263, CX + 46, CY + 263, CX + 91, CY + 246);\n        ctx.bezierCurveTo(CX + 188, CY + 213, CX + RX - 4, CY + 112, CX + RX, CY);\n        ctx.bezierCurveTo(CX + 150, CY + 100, CX - 150, CY + 100, CX - RX, CY);\n        ctx.closePath();\n      }\n\n      function brothClip() {\n        ctx.beginPath();\n        ctx.ellipse(CX, BROTH_Y, BROTH_RX, BROTH_RY, 0, 0, TAU);\n        ctx.clip();\n      }\n\n      function drawBackground() {\n        ctx.fillStyle = '#080a0b';\n        ctx.fillRect(0, 0, width, height);\n\n        const coldLight = ctx.createRadialGradient(\n          width * 0.48, height * 0.18, 0,\n          width * 0.48, height * 0.18, Math.max(width, height) * 0.75\n        );\n        coldLight.addColorStop(0, '#111a1c');\n        coldLight.addColorStop(0.48, '#0b1012');\n        coldLight.addColorStop(1, '#07090a');\n        ctx.fillStyle = coldLight;\n        ctx.fillRect(0, 0, width, height);\n\n        const warmLight = ctx.createRadialGradient(\n          width * 0.5 + pointerX * 42,\n          height * 0.51 + pointerY * 24,\n          0,\n          width * 0.5 + pointerX * 42,\n          height * 0.51 + pointerY * 24,\n          Math.min(width, height) * 0.72\n        );\n        warmLight.addColorStop(0, 'rgba(133, 62, 28, 0.30)');\n        warmLight.addColorStop(0.38, 'rgba(74, 36, 24, 0.18)');\n        warmLight.addColorStop(1, 'rgba(8, 10, 11, 0)');\n        ctx.fillStyle = warmLight;\n        ctx.fillRect(0, 0, width, height);\n\n        const vignette = ctx.createRadialGradient(\n          width / 2, height / 2, Math.min(width, height) * 0.18,\n          width / 2, height / 2, Math.max(width, height) * 0.72\n        );\n        vignette.addColorStop(0, 'rgba(0,0,0,0)');\n        vignette.addColorStop(0.65, 'rgba(0,0,0,0.18)');\n        vignette.addColorStop(1, 'rgba(0,0,0,0.72)');\n        ctx.fillStyle = vignette;\n        ctx.fillRect(0, 0, width, height);\n      }\n\n      function drawSteamRibbon(baseX, baseY, steamHeight, phase, alpha, ribbonWidth, drift, foreground = false) {\n        const points = [];\n        const segments = 42;\n        const pulse = 0.82 + Math.sin(time * 0.55 + phase) * 0.18;\n\n        for (let i = 0; i <= segments; i++) {\n          const p = i / segments;\n          const envelope = Math.sin(Math.PI * p);\n          const x = baseX\n            + Math.sin(p * 6.2 - time * 0.72 + phase) * (5 + 24 * p) * envelope\n            + Math.sin(p * 12.5 + time * 0.31 + phase) * 4 * p\n            + drift * p * p;\n          const y = baseY - p * steamHeight + Math.sin(p * 8 + phase + time * 0.4) * 2.5 * p;\n          const halfWidth = (0.35 + Math.pow(envelope, 0.72) * ribbonWidth * (0.5 + p * 0.55)) / 2;\n          points.push({ x, y, halfWidth });\n        }\n\n        ctx.save();\n        ctx.globalCompositeOperation = 'screen';\n        const steamGradient = ctx.createLinearGradient(0, baseY - steamHeight, 0, baseY);\n        steamGradient.addColorStop(0, 'rgba(225,235,230,0)');\n        steamGradient.addColorStop(0.22, `rgba(235,240,232,${alpha * 0.12 * pulse})`);\n        steamGradient.addColorStop(0.52, `rgba(255,244,224,${alpha * 0.62 * pulse})`);\n        steamGradient.addColorStop(0.82, `rgba(255,232,201,${alpha * 0.34 * pulse})`);\n        steamGradient.addColorStop(1, 'rgba(255,226,190,0)');\n\n        ctx.beginPath();\n        ctx.moveTo(points[0].x - points[0].halfWidth, points[0].y);\n        for (let i = 1; i < points.length; i++) {\n          ctx.lineTo(points[i].x - points[i].halfWidth, points[i].y);\n        }\n        for (let i = points.length - 1; i >= 0; i--) {\n          ctx.lineTo(points[i].x + points[i].halfWidth, points[i].y);\n        }\n        ctx.closePath();\n        ctx.fillStyle = steamGradient;\n        ctx.filter = `blur(${foreground ? 2.5 : 4}px)`;\n        ctx.fill();\n        ctx.filter = 'none';\n\n        if (!foreground) {\n          ctx.beginPath();\n          points.forEach((point, index) => {\n            if (index === 0) ctx.moveTo(point.x, point.y);\n            else ctx.lineTo(point.x, point.y);\n          });\n          ctx.strokeStyle = `rgba(255,244,226,${alpha * 0.17 * pulse})`;\n          ctx.lineWidth = 1.1;\n          ctx.lineCap = 'round';\n          ctx.stroke();\n        }\n        ctx.restore();\n      }\n\n      function drawSteam(foreground = false) {\n        const bowlShiftX = pointerX * 3;\n        const wisps = foreground ? [\n          { x: 397, h: 218, phase: 1.8, a: 0.12, w: 13, drift: -20 },\n          { x: 510, h: 244, phase: 4.1, a: 0.10, w: 15, drift: 24 }\n        ] : [\n          { x: 326, h: 205, phase: 0.4, a: 0.17, w: 15, drift: -30 },\n          { x: 382, h: 263, phase: 2.2, a: 0.20, w: 18, drift: 18 },\n          { x: 447, h: 224, phase: 4.4, a: 0.16, w: 14, drift: -16 },\n          { x: 503, h: 278, phase: 1.1, a: 0.21, w: 19, drift: 30 },\n          { x: 562, h: 214, phase: 3.3, a: 0.16, w: 14, drift: -12 },\n          { x: 595, h: 176, phase: 5.2, a: 0.11, w: 11, drift: 24 }\n        ];\n\n        wisps.forEach(wisp => {\n          drawSteamRibbon(\n            wisp.x + bowlShiftX - pointerX * 8,\n            CY - 24,\n            wisp.h,\n            wisp.phase,\n            wisp.a,\n            wisp.w,\n            wisp.drift - pointerX * 15,\n            foreground\n          );\n        });\n      }\n\n      function drawShadowAndBody() {\n        ctx.save();\n        ctx.filter = 'blur(15px)';\n        ellipse(CX + 5, CY + 266, 250, 30);\n        ctx.fillStyle = 'rgba(0,0,0,0.72)';\n        ctx.fill();\n        ctx.restore();\n\n        const footGradient = ctx.createLinearGradient(0, CY + 224, 0, CY + 270);\n        footGradient.addColorStop(0, '#2b2220');\n        footGradient.addColorStop(1, '#0b0e10');\n        ellipse(CX, CY + 244, 99, 24);\n        ctx.fillStyle = footGradient;\n        ctx.fill();\n\n        bowlBodyPath();\n        const bodyGradient = ctx.createLinearGradient(CX - RX, 0, CX + RX, 0);\n        bodyGradient.addColorStop(0, '#0e1214');\n        bodyGradient.addColorStop(0.16, '#292526');\n        bodyGradient.addColorStop(0.39, '#53352b');\n        bodyGradient.addColorStop(0.55, '#3b2926');\n        bodyGradient.addColorStop(0.82, '#1c1c1d');\n        bodyGradient.addColorStop(1, '#0b0f11');\n        ctx.fillStyle = bodyGradient;\n        ctx.fill();\n\n        ctx.save();\n        bowlBodyPath();\n        ctx.clip();\n        const bodyShade = ctx.createLinearGradient(0, CY, 0, CY + 260);\n        bodyShade.addColorStop(0, 'rgba(255,177,105,0.10)');\n        bodyShade.addColorStop(0.38, 'rgba(0,0,0,0)');\n        bodyShade.addColorStop(1, 'rgba(0,0,0,0.58)');\n        ctx.fillStyle = bodyShade;\n        ctx.fillRect(CX - RX, CY, RX * 2, 270);\n\n        // Soft glaze reflections follow the curve of the ceramic.\n        ctx.lineCap = 'round';\n        ctx.strokeStyle = 'rgba(255,205,158,0.055)';\n        ctx.lineWidth = 19;\n        ctx.beginPath();\n        ctx.moveTo(CX - 176, CY + 35);\n        ctx.bezierCurveTo(CX - 170, CY + 120, CX - 135, CY + 190, CX - 83, CY + 224);\n        ctx.stroke();\n        ctx.strokeStyle = 'rgba(255,225,190,0.035)';\n        ctx.lineWidth = 5;\n        ctx.beginPath();\n        ctx.moveTo(CX - 188, CY + 38);\n        ctx.bezierCurveTo(CX - 180, CY + 124, CX - 146, CY + 190, CX - 102, CY + 225);\n        ctx.stroke();\n        ctx.restore();\n\n        ctx.beginPath();\n        ctx.moveTo(CX - 83, CY + 239);\n        ctx.quadraticCurveTo(CX, CY + 258, CX + 83, CY + 239);\n        ctx.strokeStyle = 'rgba(211,137,82,0.13)';\n        ctx.lineWidth = 2;\n        ctx.stroke();\n      }\n\n      function drawBroth() {\n        ellipse(CX, CY, RX, RY);\n        const rimBase = ctx.createLinearGradient(CX - RX, CY - RY, CX + RX, CY + RY);\n        rimBase.addColorStop(0, '#b87647');\n        rimBase.addColorStop(0.42, '#69402d');\n        rimBase.addColorStop(1, '#251b19');\n        ctx.fillStyle = rimBase;\n        ctx.fill();\n\n        ellipse(CX, CY - 3, INNER_RX, INNER_RY);\n        ctx.fillStyle = '#160e0a';\n        ctx.fill();\n\n        ellipse(CX, BROTH_Y, BROTH_RX, BROTH_RY);\n        const brothGradient = ctx.createRadialGradient(\n          CX - 65 + pointerX * 35, BROTH_Y - 30 + pointerY * 15, 8,\n          CX, BROTH_Y, BROTH_RX * 1.12\n        );\n        brothGradient.addColorStop(0, '#e5a33d');\n        brothGradient.addColorStop(0.30, '#cf7d25');\n        brothGradient.addColorStop(0.68, '#a64d14');\n        brothGradient.addColorStop(1, '#592309');\n        ctx.fillStyle = brothGradient;\n        ctx.fill();\n\n        ctx.save();\n        brothClip();\n        const depth = ctx.createLinearGradient(0, BROTH_Y - BROTH_RY, 0, BROTH_Y + BROTH_RY);\n        depth.addColorStop(0, 'rgba(70,25,5,0.20)');\n        depth.addColorStop(0.45, 'rgba(255,180,55,0.03)');\n        depth.addColorStop(1, 'rgba(63,20,4,0.38)');\n        ctx.fillStyle = depth;\n        ctx.fillRect(CX - BROTH_RX, BROTH_Y - BROTH_RY, BROTH_RX * 2, BROTH_RY * 2);\n\n        const pointerGlow = ctx.createRadialGradient(\n          CX + pointerX * 105, BROTH_Y + pointerY * 38, 0,\n          CX + pointerX * 105, BROTH_Y + pointerY * 38, 145\n        );\n        pointerGlow.addColorStop(0, 'rgba(255,221,137,0.16)');\n        pointerGlow.addColorStop(1, 'rgba(255,190,80,0)');\n        ctx.fillStyle = pointerGlow;\n        ctx.fillRect(CX - BROTH_RX, BROTH_Y - BROTH_RY, BROTH_RX * 2, BROTH_RY * 2);\n        ctx.restore();\n      }\n\n      function drawRipples() {\n        ctx.save();\n        brothClip();\n        ctx.lineWidth = 1.25;\n\n        for (let i = 0; i < 3; i++) {\n          const phase = (time * 0.16 + i / 3) % 1;\n          const radius = 25 + phase * 155;\n          ellipse(CX + 12, BROTH_Y + 18, radius, radius * 0.31);\n          ctx.strokeStyle = `rgba(255,220,150,${(1 - phase) * 0.10})`;\n          ctx.stroke();\n        }\n\n        ripples = ripples.filter(ripple => time - ripple.born < 2.1);\n        ripples.forEach(ripple => {\n          const age = (time - ripple.born) / 2.1;\n          for (let ring = 0; ring < 3; ring++) {\n            const ringAge = clamp(age - ring * 0.09, 0, 1);\n            if (ringAge <= 0) continue;\n            const radius = 8 + ringAge * (68 + ring * 20);\n            ellipse(ripple.x, ripple.y, radius, radius * 0.30);\n            ctx.strokeStyle = `rgba(255,231,177,${(1 - ringAge) * ripple.strength * (0.32 - ring * 0.055)})`;\n            ctx.lineWidth = 1.5 - ring * 0.25;\n            ctx.stroke();\n          }\n        });\n        ctx.restore();\n      }\n\n      function drawNoodles() {\n        ctx.save();\n        brothClip();\n        ctx.lineCap = 'round';\n        ctx.lineJoin = 'round';\n\n        for (let row = 0; row < 12; row++) {\n          const yBase = CY + 5 + row * 5.7;\n          const motion = Math.sin(time * 0.72 + row * 0.61) * 1.15;\n          ctx.beginPath();\n          for (let step = 0; step <= 24; step++) {\n            const x = CX - 202 + step * 17;\n            const y = yBase + motion\n              + Math.sin(step * 0.72 + row * 0.83) * 5.2\n              + Math.sin(step * 0.29 + row) * 2.2;\n            if (step === 0) ctx.moveTo(x, y);\n            else ctx.lineTo(x, y);\n          }\n          ctx.strokeStyle = 'rgba(91,42,12,0.72)';\n          ctx.lineWidth = 7.2;\n          ctx.stroke();\n          ctx.strokeStyle = row % 3 === 0 ? '#e7ad4d' : '#d99a3c';\n          ctx.lineWidth = 4.6;\n          ctx.stroke();\n          ctx.strokeStyle = 'rgba(255,220,135,0.48)';\n          ctx.lineWidth = 1.15;\n          ctx.stroke();\n        }\n\n        // A few loose loops keep the nest from feeling mechanically striped.\n        const loops = [\n          [-112, 31, 82, 25, 0.2],\n          [38, 43, 105, 28, -0.1],\n          [-20, 66, 120, 24, 0.08],\n          [118, 24, 64, 22, -0.25]\n        ];\n        loops.forEach((loop, index) => {\n          const [x, y, rx, ry, rotation] = loop;\n          ctx.save();\n          ctx.translate(CX + x, CY + y + Math.sin(time * 0.65 + index) * 0.8);\n          ctx.rotate(rotation);\n          ctx.beginPath();\n          ctx.ellipse(0, 0, rx, ry, 0, 0.12, Math.PI * 1.82);\n          ctx.strokeStyle = '#8b4718';\n          ctx.lineWidth = 7;\n          ctx.stroke();\n          ctx.strokeStyle = '#e2a541';\n          ctx.lineWidth = 4.2;\n          ctx.stroke();\n          ctx.strokeStyle = 'rgba(255,224,146,0.55)';\n          ctx.lineWidth = 1;\n          ctx.stroke();\n          ctx.restore();\n        });\n        ctx.restore();\n      }\n\n      function drawNori() {\n        ctx.save();\n        ctx.translate(CX + 127, CY - 33);\n        ctx.rotate(-0.17);\n        const noriGradient = ctx.createLinearGradient(-35, -80, 40, 25);\n        noriGradient.addColorStop(0, '#284238');\n        noriGradient.addColorStop(0.45, '#142a24');\n        noriGradient.addColorStop(1, '#081512');\n        ctx.beginPath();\n        ctx.moveTo(-39, 24);\n        ctx.lineTo(-31, -76);\n        ctx.quadraticCurveTo(-4, -86, 31, -75);\n        ctx.lineTo(43, 27);\n        ctx.quadraticCurveTo(4, 38, -39, 24);\n        ctx.closePath();\n        ctx.fillStyle = noriGradient;\n        ctx.fill();\n        ctx.strokeStyle = 'rgba(116,153,119,0.25)';\n        ctx.lineWidth = 1.2;\n        ctx.stroke();\n        ctx.strokeStyle = 'rgba(133,161,126,0.10)';\n        for (let i = -24; i <= 26; i += 10) {\n          ctx.beginPath();\n          ctx.moveTo(i, -72);\n          ctx.lineTo(i + 7, 25);\n          ctx.stroke();\n        }\n        ctx.restore();\n\n        ctx.save();\n        ctx.translate(CX + 164, CY - 20);\n        ctx.rotate(0.12);\n        ctx.beginPath();\n        ctx.moveTo(-25, 22);\n        ctx.lineTo(-20, - sixty());\n        ctx.lineTo(28, -65);\n        ctx.lineTo(34, 25);\n        ctx.closePath();\n        ctx.fillStyle = '#10231d';\n        ctx.fill();\n        ctx.restore();\n      }\n\n      // Kept separate so the nori silhouette remains easy to tune.\n      function sixty() { return 60; }\n\n      function drawBokChoy(x, y, size, rotation) {\n        ctx.save();\n        ctx.translate(x, y);\n        ctx.rotate(rotation);\n        ctx.scale(size, size);\n\n        const leafGradient = ctx.createLinearGradient(-45, -110, 35, -25);\n        leafGradient.addColorStop(0, '#244f35');\n        leafGradient.addColorStop(0.48, '#3f7744');\n        leafGradient.addColorStop(1, '#79a254');\n\n        ctx.beginPath();\n        ctx.moveTo(-3, -31);\n        ctx.bezierCurveTo(-28, -42, -60, -75, -43, -105);\n        ctx.bezierCurveTo(-20, -111, 2, -76, 5, -40);\n        ctx.closePath();\n        ctx.fillStyle = leafGradient;\n        ctx.fill();\n\n        ctx.beginPath();\n        ctx.moveTo(4, -35);\n        ctx.bezierCurveTo(13, -74, 42, -100, 59, -82);\n        ctx.bezierCurveTo(63, -54, 30, -32, 10, -24);\n        ctx.closePath();\n        ctx.fillStyle = leafGradient;\n        ctx.fill();\n\n        ctx.strokeStyle = 'rgba(183,211,126,0.48)';\n        ctx.lineWidth = 2;\n        ctx.beginPath();\n        ctx.moveTo(0, -34);\n        ctx.quadraticCurveTo(-20, -69, -40, -98);\n        ctx.moveTo(7, -32);\n        ctx.quadraticCurveTo(30, -59, 53, -79);\n        ctx.stroke();\n\n        const stemGradient = ctx.createLinearGradient(-20, 0, 20, 0);\n        stemGradient.addColorStop(0, '#78994f');\n        stemGradient.addColorStop(0.45, '#d5d99a');\n        stemGradient.addColorStop(1, '#829f52');\n        ctx.beginPath();\n        ctx.moveTo(-17, 35);\n        ctx.bezierCurveTo(-18, 8, -13, -20, -5, -47);\n        ctx.quadraticCurveTo(4, -53, 12, -43);\n        ctx.bezierCurveTo(7, -12, 18, 12, 15, 35);\n        ctx.quadraticCurveTo(0, 43, -17, 35);\n        ctx.closePath();\n        ctx.fillStyle = stemGradient;\n        ctx.fill();\n        ctx.strokeStyle = 'rgba(255,255,204,0.32)';\n        ctx.lineWidth = 1.4;\n        ctx.beginPath();\n        ctx.moveTo(-7, 30);\n        ctx.quadraticCurveTo(-7, -5, 1, -40);\n        ctx.stroke();\n        ctx.restore();\n      }\n\n      function drawMushroom(x, y, size, rotation) {\n        ctx.save();\n        ctx.translate(x, y);\n        ctx.rotate(rotation);\n        ctx.scale(size, size);\n\n        ctx.beginPath();\n        ctx.moveTo(-45, 2);\n        ctx.quadraticCurveTo(0, 30, 45, 2);\n        ctx.quadraticCurveTo(26, 28, -4, 29);\n        ctx.quadraticCurveTo(-32, 25, -45, 2);\n        ctx.fillStyle = '#c99b5f';\n        ctx.fill();\n\n        ctx.strokeStyle = 'rgba(91,53,27,0.58)';\n        ctx.lineWidth = 1.4;\n        for (let i = -32; i <= 32; i += 8) {\n          ctx.beginPath();\n          ctx.moveTo(i * 0.25, 12);\n          ctx.quadraticCurveTo(i * 0.8, 18, i, 10 + Math.abs(i) * 0.08);\n          ctx.stroke();\n        }\n\n        const capGradient = ctx.createLinearGradient(0, -35, 0, 12);\n        capGradient.addColorStop(0, '#9a5a32');\n        capGradient.addColorStop(0.55, '#69381f');\n        capGradient.addColorStop(1, '#3d2418');\n        ctx.beginPath();\n        ctx.moveTo(-45, 2);\n        ctx.bezierCurveTo(-42, -27, -17, -39, 7, -35);\n        ctx.bezierCurveTo(33, -32, 46, -14, 45, 2);\n        ctx.quadraticCurveTo(4, 17, -45, 2);\n        ctx.closePath();\n        ctx.fillStyle = capGradient;\n        ctx.fill();\n        ctx.strokeStyle = 'rgba(238,176,105,0.38)';\n        ctx.lineWidth = 2;\n        ctx.beginPath();\n        ctx.moveTo(-34, -7);\n        ctx.quadraticCurveTo(-12, -32, 14, -28);\n        ctx.stroke();\n\n        ctx.fillStyle = 'rgba(238,196,133,0.28)';\n        [[-15,-17,4], [9,-23,3], [24,-10,4], [-27,-3,2.5]].forEach(spot => {\n          ctx.beginPath();\n          ctx.arc(spot[0], spot[1], spot[2], 0, TAU);\n          ctx.fill();\n        });\n        ctx.restore();\n      }\n\n      function drawTofu(x, y, size, rotation) {\n        ctx.save();\n        ctx.translate(x, y);\n        ctx.rotate(rotation);\n        ctx.scale(size, size);\n\n        ctx.beginPath();\n        ctx.moveTo(-31, -13);\n        ctx.lineTo(0, -29);\n        ctx.lineTo(33, -13);\n        ctx.lineTo(1, 4);\n        ctx.closePath();\n        ctx.fillStyle = '#f0c46f';\n        ctx.fill();\n\n        ctx.beginPath();\n        ctx.moveTo(-31, -13);\n        ctx.lineTo(1, 4);\n        ctx.lineTo(1, 37);\n        ctx.lineTo(-30, 17);\n        ctx.closePath();\n        ctx.fillStyle = '#b96f31';\n        ctx.fill();\n\n        ctx.beginPath();\n        ctx.moveTo(1, 4);\n        ctx.lineTo(33, -13);\n        ctx.lineTo(32, 18);\n        ctx.lineTo(1, 37);\n        ctx.closePath();\n        ctx.fillStyle = '#d88d3d';\n        ctx.fill();\n\n        ctx.strokeStyle = 'rgba(111,54,20,0.48)';\n        ctx.lineWidth = 2.2;\n        ctx.beginPath();\n        ctx.moveTo(-20, -12);\n        ctx.lineTo(2, -23);\n        ctx.lineTo(22, -13);\n        ctx.moveTo(-19, -5);\n        ctx.lineTo(-19, 14);\n        ctx.moveTo(12, 7);\n        ctx.lineTo(23, 1);\n        ctx.lineTo(23, 17);\n        ctx.stroke();\n        ctx.strokeStyle = 'rgba(255,237,171,0.48)';\n        ctx.lineWidth = 1.2;\n        ctx.beginPath();\n        ctx.moveTo(-27, -13);\n        ctx.lineTo(0, -26);\n        ctx.lineTo(29, -13);\n        ctx.stroke();\n        ctx.restore();\n      }\n\n      function drawPickledOnion() {\n        ctx.save();\n        ctx.translate(CX - 25, CY - 48);\n        ctx.rotate(-0.12);\n        ctx.lineCap = 'round';\n        const ribbons = [\n          { x: -20, y: 3, r: 25, start: 0.15, end: 2.8, color: '#c86f83' },\n          { x: 13, y: -4, r: 30, start: 2.7, end: 5.8, color: '#e394a2' },\n          { x: 37, y: 13, r: 20, start: 0.4, end: 3.5, color: '#a94f68' }\n        ];\n        ribbons.forEach(ribbon => {\n          ctx.beginPath();\n          ctx.ellipse(ribbon.x, ribbon.y, ribbon.r, ribbon.r * 0.43, 0, ribbon.start, ribbon.end);\n          ctx.strokeStyle = 'rgba(79,26,37,0.45)';\n          ctx.lineWidth = 10;\n          ctx.stroke();\n          ctx.strokeStyle = ribbon.color;\n          ctx.lineWidth = 7;\n          ctx.stroke();\n          ctx.strokeStyle = 'rgba(255,196,199,0.55)';\n          ctx.lineWidth = 1.5;\n          ctx.stroke();\n        });\n        ctx.restore();\n      }\n\n      function drawGarnishes() {\n        scallions.forEach((onion, index) => {\n          const drift = Math.sin(time * 0.45 + index) * 0.45;\n          ctx.save();\n          ctx.translate(CX + onion.x + drift, BROTH_Y + onion.y);\n          ctx.rotate(onion.rotation);\n          ctx.scale(1, 0.55);\n          ctx.beginPath();\n          ctx.arc(0, 0, onion.size, 0, TAU);\n          ctx.fillStyle = index % 3 === 0 ? '#2f6538' : '#4f8743';\n          ctx.fill();\n          ctx.beginPath();\n          ctx.arc(0, 0, onion.size * 0.48, 0, TAU);\n          ctx.fillStyle = index % 2 === 0 ? '#bfd47d' : '#789d4e';\n          ctx.fill();\n          ctx.beginPath();\n          ctx.arc(-onion.size * 0.2, -onion.size * 0.25, onion.size * 0.65, Math.PI * 1.05, Math.PI * 1.75);\n          ctx.strokeStyle = 'rgba(220,239,151,0.48)';\n          ctx.lineWidth = 1;\n          ctx.stroke();\n          ctx.restore();\n        });\n\n        sesameSeeds.forEach(seed => {\n          ctx.save();\n          ctx.translate(CX + seed.x, BROTH_Y + seed.y);\n          ctx.rotate(seed.rotation);\n          ellipse(0, 0, seed.size * 1.65, seed.size * 0.72);\n          ctx.fillStyle = 'rgba(255,232,177,0.88)';\n          ctx.fill();\n          ctx.restore();\n        });\n      }\n\n      function drawOil() {\n        ctx.save();\n        brothClip();\n        oilDrops.forEach((drop, index) => {\n          const dx = Math.sin(time * 0.34 + drop.phase) * 1.6;\n          const dy = Math.cos(time * 0.29 + drop.phase) * 0.8;\n          const shimmer = 0.55 + Math.sin(time * 0.9 + drop.phase + pointerX) * 0.22;\n          ctx.save();\n          ctx.translate(CX + drop.x + dx, BROTH_Y + drop.y + dy);\n          ctx.rotate(drop.phase * 0.2);\n          ellipse(0, 0, drop.r * 1.45, drop.r * drop.stretch);\n          ctx.fillStyle = `rgba(255,183,55,${0.16 + shimmer * 0.15})`;\n          ctx.fill();\n          ctx.beginPath();\n          ctx.ellipse(-drop.r * 0.25, -drop.r * 0.18, drop.r * 0.72, drop.r * drop.stretch * 0.55, 0, Math.PI * 1.05, Math.PI * 1.8);\n          ctx.strokeStyle = `rgba(255,239,174,${shimmer * 0.65})`;\n          ctx.lineWidth = 0.8;\n          ctx.stroke();\n          if (index % 9 === 0) {\n            ellipse(0, 0, drop.r * 1.8, drop.r * drop.stretch * 1.25);\n            ctx.strokeStyle = 'rgba(255,205,104,0.18)';\n            ctx.lineWidth = 0.8;\n            ctx.stroke();\n          }\n          ctx.restore();\n        });\n        ctx.restore();\n      }\n\n      function drawRim() {\n        ctx.beginPath();\n        ctx.ellipse(CX, CY, RX, RY, 0, 0, TAU);\n        ctx.ellipse(CX, CY - 3, INNER_RX, INNER_RY, 0, 0, TAU, true);\n        const rimGradient = ctx.createLinearGradient(CX - RX, CY - RY, CX + RX * 0.7, CY + RY);\n        rimGradient.addColorStop(0, '#d49a68');\n        rimGradient.addColorStop(0.22, '#9a5d3b');\n        rimGradient.addColorStop(0.52, '#5b3528');\n        rimGradient.addColorStop(0.78, '#9a5935');\n        rimGradient.addColorStop(1, '#3a2520');\n        ctx.fillStyle = rimGradient;\n        ctx.fill('evenodd');\n\n        ellipse(CX, CY, RX - 1, RY - 1);\n        ctx.strokeStyle = 'rgba(255,205,151,0.26)';\n        ctx.lineWidth = 2;\n        ctx.stroke();\n\n        ctx.beginPath();\n        ctx.ellipse(CX, CY - 1, RX - 5, RY - 5, 0, Math.PI * 1.08, Math.PI * 1.92);\n        ctx.strokeStyle = 'rgba(255,222,177,0.48)';\n        ctx.lineWidth = 3;\n        ctx.lineCap = 'round';\n        ctx.stroke();\n\n        ctx.beginPath();\n        ctx.ellipse(CX, CY + 1, RX - 7, RY - 6, 0, 0.12, Math.PI - 0.12);\n        ctx.strokeStyle = 'rgba(238,143,79,0.22)';\n        ctx.lineWidth = 3;\n        ctx.stroke();\n\n        ellipse(CX, CY - 3, INNER_RX + 1, INNER_RY + 1);\n        ctx.strokeStyle = 'rgba(255,185,109,0.30)';\n        ctx.lineWidth = 2.2;\n        ctx.stroke();\n\n        ctx.beginPath();\n        ctx.ellipse(CX, CY - 1, INNER_RX + 5, INNER_RY + 5, 0, Math.PI * 1.08, Math.PI * 1.92);\n        ctx.strokeStyle = 'rgba(255,226,179,0.30)';\n        ctx.lineWidth = 2;\n        ctx.stroke();\n      }\n\n      function drawScene() {\n        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);\n        ctx.clearRect(0, 0, width, height);\n        drawBackground();\n\n        ctx.save();\n        ctx.translate(offsetX, offsetY);\n        ctx.scale(scale, scale);\n\n        drawSteam(false);\n\n        ctx.save();\n        ctx.translate(pointerX * 3, pointerY * 2);\n        drawShadowAndBody();\n        drawBroth();\n        drawRipples();\n        drawNoodles();\n        drawNori();\n        drawBokChoy(CX - 127, CY - 10, 0.88, -0.24);\n        drawBokChoy(CX - 77, CY - 28, 0.57, 0.34);\n        drawPickledOnion();\n        drawMushroom(CX + 62, CY - 13, 0.95, -0.12);\n        drawMushroom(CX + 125, CY + 18, 0.69, 0.28);\n        drawMushroom(CX + 28, CY - 48, 0.52, -0.35);\n        drawTofu(CX - 72, CY + 42, 0.78, -0.10);\n        drawTofu(CX - 20, CY + 54, 0.62, 0.13);\n        drawGarnishes();\n        drawOil();\n        drawRim();\n        ctx.restore();\n\n        drawSteam(true);\n        ctx.restore();\n      }\n\n      function resize() {\n        width = window.innerWidth;\n        height = window.innerHeight;\n        dpr = Math.min(window.devicePixelRatio || 1, 2);\n        canvas.width = Math.round(width * dpr);\n        canvas.height = Math.round(height * dpr);\n        canvas.style.width = `${width}px`;\n        canvas.style.height = `${height}px`;\n        scale = Math.min(width / 680, height / 700);\n        offsetX = (width - 900 * scale) / 2;\n        offsetY = (height - 700 * scale) / 2;\n        drawScene();\n      }\n\n      function pointerPosition(event) {\n        return {\n          x: (event.clientX - offsetX) / scale,\n          y: (event.clientY - offsetY) / scale\n        };\n      }\n\n      function insideBroth(x, y) {\n        const dx = (x - CX) / BROTH_RX;\n        const dy = (y - BROTH_Y) / BROTH_RY;\n        return dx * dx + dy * dy < 1;\n      }\n\n      function addRipple(x, y, strength) {\n        ripples.push({ x, y, strength, born: time });\n        if (ripples.length > 9) ripples.shift();\n      }\n\n      function onPointerMove(event) {\n        if (motionQuery.matches) return;\n        const point = pointerPosition(event);\n        targetX = clamp((point.x - CX) / 360, -1, 1);\n        targetY = clamp((point.y - CY) / 300, -1, 1);\n        if (insideBroth(point.x, point.y) && time - lastRipple > 0.16) {\n          addRipple(point.x, point.y, 0.34);\n          lastRipple = time;\n        }\n      }\n\n      function onPointerDown(event) {\n        if (motionQuery.matches) return;\n        const point = pointerPosition(event);\n        if (insideBroth(point.x, point.y)) addRipple(point.x, point.y, 0.9);\n      }\n\n      function onPointerLeave() {\n        targetX = 0;\n        targetY = 0;\n      }\n\n      function frame(now) {\n        const delta = Math.min((now - lastFrame) / 1000, 0.05);\n        lastFrame = now;\n        time += delta;\n        const easing = 1 - Math.pow(0.001, delta);\n        pointerX += (targetX - pointerX) * easing;\n        pointerY += (targetY - pointerY) * easing;\n        drawScene();\n        raf = requestAnimationFrame(frame);\n      }\n\n      function syncMotionPreference() {\n        cancelAnimationFrame(raf);\n        raf = 0;\n        if (motionQuery.matches) {\n          time = 0;\n          pointerX = pointerY = targetX = targetY = 0;\n          ripples = [];\n          drawScene();\n        } else {\n          lastFrame = performance.now();\n          raf = requestAnimationFrame(frame);\n        }\n      }\n\n      window.addEventListener('resize', resize, { passive: true });\n      window.addEventListener('pointermove', onPointerMove, { passive: true });\n      window.addEventListener('pointerdown', onPointerDown, { passive: true });\n      document.documentElement.addEventListener('pointerleave', onPointerLeave, { passive: true });\n      if (motionQuery.addEventListener) motionQuery.addEventListener('change', syncMotionPreference);\n      else motionQuery.addListener(syncMotionPreference);\n\n      resize();\n      syncMotionPreference();\n    })();\n  </script>\n</body>\n</html>\n"
+      },
+      "timestamp": "2026-12-18T15:59:46.820Z"
+    },
+    {
+      "type": "tool_result",
+      "callId": "TIrp6sUEs",
+      "output": "Successfully wrote to /app/index.html",
+      "timestamp": "2026-12-18T15:59:46.820Z"
+    },
+    {
+      "type": "tool_call",
+      "id": "I5nGhQE2A",
+      "tool": "bash",
+      "input": {
+        "command": "python3 - <<'PY'\nfrom pathlib import Path\nimport re\ns=Path('/app/index.html').read_text()\nscript=re.search(r'<script>(.*?)</script>',s,re.S).group(1)\nPath('<TMP>/ramen-script.js').write_text(script)\nprint(f'HTML: {len(s):,} bytes; inline script: {len(script):,} bytes')\nPY\nnode --check <TMP>/ramen-script.js",
+        "timeout": 10
+      },
+      "timestamp": "2026-12-18T15:59:48.755Z"
+    },
+    {
+      "type": "tool_call",
+      "id": "aVptMMZ54",
+      "tool": "bash",
+      "input": {
+        "command": "which chromium || which chromium-browser || which google-chrome || true; node -e \"try{console.log(require.resolve('playwright'))}catch(e){console.log('playwright unavailable')}\"",
+        "timeout": 10
+      },
+      "timestamp": "2026-12-18T15:59:48.755Z"
+    },
+    {
+      "type": "tool_result",
+      "callId": "I5nGhQE2A",
+      "output": "HTML: 30,987 bytes; inline script: 30,202 bytes",
+      "timestamp": "2026-12-18T15:59:48.755Z"
+    },
+    {
+      "type": "tool_result",
+      "callId": "aVptMMZ54",
+      "output": "/usr/bin/chromium\nplaywright unavailable",
+      "timestamp": "2026-12-18T15:59:48.755Z"
+    },
+    {
+      "type": "tool_call",
+      "id": "SkMHvigtv",
+      "tool": "edit",
+      "input": {
+        "path": "/app/index.html",
+        "edits": [
+          {
+            "oldText": "        ctx.lineTo(-20, - sixty());",
+            "newText": "        ctx.lineTo(-20, -60);"
+          },
+          {
+            "oldText": "\n      // Kept separate so the nori silhouette remains easy to tune.\n      function sixty() { return 60; }\n",
+            "newText": ""
+          }
+        ]
+      },
+      "timestamp": "2026-12-18T15:59:50.292Z"
+    },
+    {
+      "type": "tool_result",
+      "callId": "SkMHvigtv",
+      "output": "Successfully replaced 2 block(s) in /app/index.html.",
+      "timestamp": "2026-12-18T15:59:50.292Z"
+    },
+    {
+      "type": "tool_call",
+      "id": "JfKF6drK5",
+      "tool": "bash",
+      "input": {
+        "command": "chromium --headless --no-sandbox --disable-gpu --hide-scrollbars --screenshot=<TMP>/ramen-desktop.png --window-size=1200,900 --virtual-time-budget=1500 file:///app/index.html ><TMP>/ramen-chromium.log 2>&1; status=$?; tail -20 <TMP>/ramen-chromium.log; exit $status",
+        "timeout": 30
+      },
+      "timestamp": "2026-12-18T15:59:51.328Z"
+    },
+    {
+      "type": "tool_result",
+      "callId": "JfKF6drK5",
+      "output": "[1063:1063:1218/155951.724398:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[1063:1092:1218/155951.724508:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[1063:1063:1218/155951.724694:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[1063:1063:1218/155951.729862:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[1063:1092:1218/155951.730085:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[1063:1063:1218/155951.741955:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[1063:1092:1218/155951.741973:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Failed to connect to socket /run/dbus/system_bus_socket: No such file or directory\n[1063:1092:1218/155951.742041:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Failed to connect to socket /run/dbus/system_bus_socket: No such file or directory\n[1063:1063:1218/155951.742324:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[1063:1092:1218/155951.742574:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[1063:1063:1218/155951.745415:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[1063:1063:1218/155951.764596:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.Properties.GetAll: object_path= /org/freedesktop/UPower/devices/DisplayDevice: unknown error type: \n[1063:1063:1218/155951.764636:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[1063:1092:1218/155951.764746:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[1063:1063:1218/155951.777960:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[1063:1092:1218/155951.778052:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[1063:1063:1218/155951.790918:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n663542 bytes written to file <TMP>/ramen-desktop.png\n[1218/160002.895110:ERROR:third_party/crashpad/crashpad/util/linux/socket.cc:182] incorrect payload size 0\n[1218/160002.897249:ERROR:third_party/crashpad/crashpad/util/linux/socket.cc:182] incorrect payload size 0",
+      "timestamp": "2026-12-18T15:59:51.328Z"
+    },
+    {
+      "type": "tool_call",
+      "id": "gXi9tmT5P",
+      "tool": "read",
+      "input": {
+        "path": "<TMP>/ramen-desktop.png",
+        "offset": 1,
+        "limit": 1
+      },
+      "timestamp": "2026-12-18T16:00:03.757Z"
+    },
+    {
+      "type": "tool_result",
+      "callId": "gXi9tmT5P",
+      "output": [
+        {
+          "type": "text",
+          "text": "Read image file [image/png]"
+        },
+        {
+          "type": "image",
+          "source": {
+            "media_type": "image/png",
+            "path": "images/pi_image_1.png"
+          }
+        }
+      ],
+      "timestamp": "2026-12-18T16:00:03.757Z"
+    },
+    {
+      "type": "message",
+      "role": "assistant",
+      "content": "The first render is working. I’m checking the mobile composition and refining layer order so oil and garnishes sit naturally on the broth rather than over the taller toppings.",
+      "timestamp": "2026-12-18T16:00:11.382Z"
+    },
+    {
+      "type": "tool_call",
+      "id": "JDXZ61TGV",
+      "tool": "edit",
+      "input": {
+        "path": "/app/index.html",
+        "edits": [
+          {
+            "oldText": "        drawRipples();\n        drawNoodles();\n        drawNori();",
+            "newText": "        drawRipples();\n        drawNoodles();\n        drawOil();\n        drawNori();"
+          },
+          {
+            "oldText": "        drawTofu(CX - 20, CY + 54, 0.62, 0.13);\n        drawGarnishes();\n        drawOil();\n        drawRim();",
+            "newText": "        drawTofu(CX - 20, CY + 54, 0.62, 0.13);\n        drawGarnishes();\n        drawRim();"
+          }
+        ]
+      },
+      "timestamp": "2026-12-18T16:00:11.382Z"
+    },
+    {
+      "type": "tool_result",
+      "callId": "JDXZ61TGV",
+      "output": "Successfully replaced 2 block(s) in /app/index.html.",
+      "timestamp": "2026-12-18T16:00:11.382Z"
+    },
+    {
+      "type": "tool_call",
+      "id": "hzPyJ9r8P",
+      "tool": "bash",
+      "input": {
+        "command": "chromium --headless --no-sandbox --disable-gpu --hide-scrollbars --screenshot=<TMP>/ramen-mobile.png --window-size=390,844 --virtual-time-budget=1200 file:///app/index.html ><TMP>/ramen-mobile.log 2>&1; status=$?; tail -3 <TMP>/ramen-mobile.log; exit $status",
+        "timeout": 30
+      },
+      "timestamp": "2026-12-18T16:00:13.725Z"
+    },
+    {
+      "type": "tool_call",
+      "id": "xeHrojMLR",
+      "tool": "bash",
+      "input": {
+        "command": "python3 - <<'PY'\nfrom pathlib import Path\nimport re\ns=Path('/app/index.html').read_text()\nscript=re.search(r'<script>(.*?)</script>',s,re.S).group(1)\nPath('<TMP>/ramen-script.js').write_text(script)\nprint('External URL references:', re.findall(r'(?:src|href)=[\\\"\\'](https?://[^\\\"\\']+)',s))\nprint('Raster/embed tags:', re.findall(r'<(?:img|image|video|iframe|link)\\\\b',s,re.I))\nPY\nnode --check <TMP>/ramen-script.js",
+        "timeout": 10
+      },
+      "timestamp": "2026-12-18T16:00:13.725Z"
+    },
+    {
+      "type": "tool_result",
+      "callId": "hzPyJ9r8P",
+      "output": "184098 bytes written to file <TMP>/ramen-mobile.png\n[1218/160020.984683:ERROR:third_party/crashpad/crashpad/util/linux/socket.cc:182] incorrect payload size 0\n[1218/160020.987718:ERROR:third_party/crashpad/crashpad/util/linux/socket.cc:182] incorrect payload size 0",
+      "timestamp": "2026-12-18T16:00:13.725Z"
+    },
+    {
+      "type": "tool_result",
+      "callId": "xeHrojMLR",
+      "output": "External URL references: []\nRaster/embed tags: []",
+      "timestamp": "2026-12-18T16:00:13.725Z"
+    },
+    {
+      "type": "tool_call",
+      "id": "QDQyuYzxq",
+      "tool": "read",
+      "input": {
+        "path": "<TMP>/ramen-mobile.png",
+        "offset": 1,
+        "limit": 1
+      },
+      "timestamp": "2026-12-18T16:00:23.639Z"
+    },
+    {
+      "type": "tool_result",
+      "callId": "QDQyuYzxq",
+      "output": [
+        {
+          "type": "text",
+          "text": "Read image file [image/png]"
+        },
+        {
+          "type": "image",
+          "source": {
+            "media_type": "image/png",
+            "path": "images/pi_image_2.png"
+          }
+        }
+      ],
+      "timestamp": "2026-12-18T16:00:23.639Z"
+    },
+    {
+      "type": "tool_call",
+      "id": "nWxtmcGq3",
+      "tool": "bash",
+      "input": {
+        "command": "set -e\nfor mode in reduced motion; do\n  for budget in 100 1400; do\n    extra=\"\"\n    if [ \"$mode\" = reduced ]; then extra=\"--force-prefers-reduced-motion\"; fi\n    chromium --headless --no-sandbox --disable-gpu --hide-scrollbars $extra --screenshot=<TMP>/ramen-$mode-$budget.png --window-size=700,700 --virtual-time-budget=$budget file:///app/index.html ><TMP>/ramen-$mode-$budget.log 2>&1\n  done\ndone\npython3 - <<'PY'\nfrom PIL import Image, ImageChops\nfor mode in ('reduced','motion'):\n    a=Image.open(f'<TMP>/ramen-{mode}-100.png').convert('RGB')\n    b=Image.open(f'<TMP>/ramen-{mode}-1400.png').convert('RGB')\n    diff=ImageChops.difference(a,b)\n    print(mode, 'changed pixels:', sum(1 for p in diff.getdata() if p != (0,0,0)))\nPY",
+        "timeout": 60
+      },
+      "timestamp": "2026-12-18T16:00:32.656Z"
+    },
+    {
+      "type": "tool_result",
+      "callId": "nWxtmcGq3",
+      "output": "Traceback (most recent call last):\n  File \"<stdin>\", line 1, in <module>\nModuleNotFoundError: No module named 'PIL'\n\n\nCommand exited with code 1",
+      "timestamp": "2026-12-18T16:00:32.656Z"
+    },
+    {
+      "type": "tool_call",
+      "id": "5m8NoRTYP",
+      "tool": "bash",
+      "input": {
+        "command": "sha256sum <TMP>/ramen-reduced-100.png <TMP>/ramen-reduced-1400.png <TMP>/ramen-motion-100.png <TMP>/ramen-motion-1400.png\ncmp -s <TMP>/ramen-reduced-100.png <TMP>/ramen-reduced-1400.png && echo 'Reduced-motion renders are byte-identical.' || echo 'Reduced-motion renders differ.'\ncmp -s <TMP>/ramen-motion-100.png <TMP>/ramen-motion-1400.png && echo 'Animated renders are identical.' || echo 'Animated renders change over time.'\npython3 - <<'PY'\nfrom pathlib import Path\nimport re\ns=Path('/app/index.html').read_text()\nPath('<TMP>/ramen-script.js').write_text(re.search(r'<script>(.*?)</script>',s,re.S).group(1))\nPY\nnode --check <TMP>/ramen-script.js",
+        "timeout": 10
+      },
+      "timestamp": "2026-12-18T16:00:40.426Z"
+    },
+    {
+      "type": "tool_result",
+      "callId": "5m8NoRTYP",
+      "output": "ccca16269eca9ddf5f842bd354bc04fa3c016db33354e7e587249723fb7d1e83  <TMP>/ramen-reduced-100.png\nccca16269eca9ddf5f842bd354bc04fa3c016db33354e7e587249723fb7d1e83  <TMP>/ramen-reduced-1400.png\n7af635ee5c5ee2cf952087c1ef54ebf955d24cacaf105ea472fdff763242ac7f  <TMP>/ramen-motion-100.png\n08ce346aebee3dbf79ecfe92da9327f5699d37e3b1732bd94af689a4c62cb9d4  <TMP>/ramen-motion-1400.png\nReduced-motion renders are byte-identical.\nAnimated renders change over time.",
+      "timestamp": "2026-12-18T16:00:40.426Z"
+    },
+    {
+      "type": "message",
+      "role": "assistant",
+      "content": "Created `/app/index.html` with:\n\n- Procedurally drawn vegan ramen—no external assets or raster artwork\n- Animated steam, broth ripples, shimmering oil, and subtle noodle motion\n- Mouse-responsive lighting, parallax, and interactive ripples\n- Responsive desktop and mobile composition\n- Fully static rendering for `prefers-reduced-motion`\n- No visible UI, text, or menus\n\nVerified JavaScript syntax, desktop/mobile rendering, animation, and reduced-motion behavior.",
+      "timestamp": "2026-12-18T16:00:44.024Z"
+    }
+  ],
+  "metadata": {
+    "sourceRecord": "trajectory.json",
+    "normalization": {
+      "excluded": [
+        "system and developer prompts",
+        "hidden thinking and reasoning",
+        "credentials and private agent-mail calls",
+        "large base64 and embedded image data (event retained with size marker)"
+      ],
+      "omittedPrivateToolCalls": 0
+    },
+    "eventCounts": {
+      "message": 5,
+      "tool_call": 13,
+      "tool_result": 13
+    }
+  }
+}

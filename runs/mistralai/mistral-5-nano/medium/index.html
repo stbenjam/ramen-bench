@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#080a0a">
+  <title>Vegan Ramen</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+    body {
+      background:
+        radial-gradient(ellipse at 50% 47%, #2a1b11 0%, #151310 25%, #0b0e0e 51%, #050707 100%);
+    }
+    svg {
+      display: block;
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    #camera, #bowl, #toppings, #noodles, #surface-glints {
+      transform-box: fill-box;
+      transform-origin: center;
+    }
+    #steam path {
+      fill: none;
+      stroke: url(#steamStroke);
+      stroke-linecap: round;
+      filter: url(#steamSoft);
+      animation: breathe 5s ease-in-out infinite;
+    }
+    #steam path:nth-child(2) { animation-delay: -1.7s; animation-duration: 6.2s; }
+    #steam path:nth-child(3) { animation-delay: -3.4s; animation-duration: 5.5s; }
+    #steam path:nth-child(4) { animation-delay: -0.8s; animation-duration: 6.8s; }
+    #steam path:nth-child(5) { animation-delay: -4.1s; animation-duration: 5.9s; }
+    #steam path:nth-child(6) { animation-delay: -2.2s; animation-duration: 7s; }
+    #surface-glints { animation: glimmer 4.8s ease-in-out infinite; }
+    #noodle-shine { animation: noodleShine 6s ease-in-out infinite; }
+    .garnish { transform-box: fill-box; transform-origin: center; }
+    @keyframes breathe {
+      0%, 100% { opacity: .18; }
+      50% { opacity: .48; }
+    }
+    @keyframes glimmer {
+      0%, 100% { opacity: .28; }
+      50% { opacity: .62; }
+    }
+    @keyframes noodleShine {
+      0%, 100% { opacity: .35; }
+      50% { opacity: .7; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+      #steam path { opacity: .25; }
+      #surface-glints { opacity: .4; }
+    }
+  </style>
+</head>
+<body>
+<svg id="scene" viewBox="0 0 1200 950" preserveAspectRatio="xMidYMid slice" role="img" aria-label="A steaming bowl of vegan ramen in a dark, warm atmosphere">
+  <defs>
+    <radialGradient id="ambient" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#b66a2d" stop-opacity=".18"/>
+      <stop offset=".42" stop-color="#7b4422" stop-opacity=".08"/>
+      <stop offset="1" stop-color="#080a0a" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="floorGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#d47b35" stop-opacity=".16"/>
+      <stop offset=".55" stop-color="#7b3d1c" stop-opacity=".06"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ceramic" x1="0" y1="0" x2=".85" y2="1">
+      <stop offset="0" stop-color="#3a3c39"/>
+      <stop offset=".22" stop-color="#202523"/>
+      <stop offset=".57" stop-color="#121817"/>
+      <stop offset=".82" stop-color="#27302c"/>
+      <stop offset="1" stop-color="#0c1110"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#a28b67"/>
+      <stop offset=".22" stop-color="#665b49"/>
+      <stop offset=".5" stop-color="#2b302b"/>
+      <stop offset=".8" stop-color="#171d1a"/>
+      <stop offset="1" stop-color="#75654c"/>
+    </linearGradient>
+    <radialGradient id="broth" cx="44%" cy="36%" r="68%">
+      <stop offset="0" stop-color="#d79438"/>
+      <stop offset=".34" stop-color="#a85b20"/>
+      <stop offset=".72" stop-color="#633316"/>
+      <stop offset="1" stop-color="#32190f"/>
+    </radialGradient>
+    <radialGradient id="brothLight" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#ffd784" stop-opacity=".48"/>
+      <stop offset="1" stop-color="#ffc465" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="noodle" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fff0b0"/>
+      <stop offset=".45" stop-color="#e9bd63"/>
+      <stop offset="1" stop-color="#b87528"/>
+    </linearGradient>
+    <linearGradient id="nori" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#26352e"/>
+      <stop offset=".45" stop-color="#101b18"/>
+      <stop offset="1" stop-color="#050a09"/>
+    </linearGradient>
+    <linearGradient id="tofuTop" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fff3c9"/>
+      <stop offset="1" stop-color="#d9c792"/>
+    </linearGradient>
+    <linearGradient id="tofuSide" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#d5bd82"/>
+      <stop offset="1" stop-color="#9e7c48"/>
+    </linearGradient>
+    <radialGradient id="mushroom" cx="42%" cy="35%" r="65%">
+      <stop offset="0" stop-color="#b47b4d"/>
+      <stop offset=".55" stop-color="#704125"/>
+      <stop offset="1" stop-color="#382319"/>
+    </radialGradient>
+    <linearGradient id="steamStroke" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#ffe0a3" stop-opacity="0"/>
+      <stop offset=".25" stop-color="#f7e6c7" stop-opacity=".5"/>
+      <stop offset=".7" stop-color="#e5e5dc" stop-opacity=".35"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="softShadow" x="-30%" y="-60%" width="160%" height="220%">
+      <feGaussianBlur stdDeviation="24"/>
+    </filter>
+    <filter id="warmGlow" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="13"/>
+    </filter>
+    <filter id="steamSoft" x="-80%" y="-30%" width="260%" height="160%">
+      <feGaussianBlur stdDeviation="4.5"/>
+    </filter>
+    <filter id="tinyGlow" x="-100%" y="-100%" width="300%" height="300%">
+      <feGaussianBlur stdDeviation="3"/>
+    </filter>
+    <clipPath id="brothClip">
+      <ellipse cx="600" cy="480" rx="253" ry="88"/>
+    </clipPath>
+    <path id="bowlBody" d="M320 480 C337 665 421 790 600 798 C779 790 863 665 880 480 Z"/>
+    <use id="bowlClipUse" href="#bowlBody"/>
+    <clipPath id="bowlClip"><use href="#bowlBody"/></clipPath>
+  </defs>
+
+  <ellipse cx="600" cy="490" rx="650" ry="570" fill="url(#ambient)"/>
+  <ellipse cx="600" cy="805" rx="390" ry="74" fill="#000" opacity=".72" filter="url(#softShadow)"/>
+  <ellipse cx="600" cy="790" rx="340" ry="85" fill="url(#floorGlow)"/>
+
+  <g id="camera">
+    <g id="steam" stroke-width="15">
+      <path id="steam0"/>
+      <path id="steam1"/>
+      <path id="steam2"/>
+      <path id="steam3"/>
+      <path id="steam4"/>
+      <path id="steam5"/>
+    </g>
+
+    <g id="bowl">
+      <use href="#bowlBody" fill="url(#ceramic)" stroke="#353b35" stroke-width="3"/>
+      <g clip-path="url(#bowlClip)" fill="none">
+        <path d="M380 546 C410 690 470 748 576 765" stroke="#68716a" stroke-opacity=".16" stroke-width="18" stroke-linecap="round"/>
+        <path d="M814 545 C784 690 733 747 645 769" stroke="#020605" stroke-opacity=".5" stroke-width="28" stroke-linecap="round"/>
+        <path d="M421 648 C500 710 693 717 780 642" stroke="#738076" stroke-opacity=".07" stroke-width="3"/>
+      </g>
+      <ellipse cx="600" cy="480" rx="282" ry="116" fill="url(#rim)" stroke="#8a785a" stroke-opacity=".36" stroke-width="3"/>
+      <ellipse cx="600" cy="474" rx="267" ry="103" fill="#211b13" stroke="#171c18" stroke-width="5"/>
+      <ellipse cx="600" cy="480" rx="254" ry="89" fill="url(#broth)"/>
+      <ellipse cx="570" cy="455" rx="205" ry="66" fill="url(#brothLight)" opacity=".42"/>
+
+      <g id="noodles" clip-path="url(#brothClip)" fill="none" stroke-linecap="round">
+        <g stroke="#5d3216" stroke-width="17" opacity=".55" transform="translate(0 6)">
+          <path d="M355 477 C405 411 449 546 510 466 S622 414 668 484 S770 535 842 452"/>
+          <path d="M385 520 C443 449 482 551 551 502 S666 453 715 514 S793 524 825 490"/>
+          <path d="M403 438 C470 486 514 402 579 447 S700 522 781 445"/>
+          <path d="M434 544 C490 482 556 563 624 514 S730 477 790 526"/>
+        </g>
+        <g stroke="url(#noodle)" stroke-width="12">
+          <path d="M355 477 C405 411 449 546 510 466 S622 414 668 484 S770 535 842 452"/>
+          <path d="M385 520 C443 449 482 551 551 502 S666 453 715 514 S793 524 825 490"/>
+          <path d="M403 438 C470 486 514 402 579 447 S700 522 781 445"/>
+          <path d="M434 544 C490 482 556 563 624 514 S730 477 790 526"/>
+        </g>
+        <g id="noodle-shine" stroke="#fff4c2" stroke-width="2.5" opacity=".45">
+          <path d="M360 473 C407 417 448 540 509 462 S621 411 667 480"/>
+          <path d="M391 515 C447 454 482 546 550 498 S664 450 713 509"/>
+          <path d="M408 434 C473 480 515 399 578 443 S698 517 777 442"/>
+        </g>
+      </g>
+
+      <g id="surface-glints" clip-path="url(#brothClip)" fill="none" stroke="#ffe0a0" stroke-linecap="round">
+        <path d="M388 466 Q433 443 477 459" stroke-width="3" opacity=".55"/>
+        <path d="M677 529 Q728 515 770 526" stroke-width="2" opacity=".45"/>
+        <path d="M518 419 Q550 407 584 415" stroke-width="2" opacity=".4"/>
+        <ellipse cx="478" cy="438" rx="44" ry="11" stroke-width="2" opacity=".2"/>
+      </g>
+
+      <g id="toppings">
+        <!-- Nori sheet -->
+        <g transform="translate(733 383) rotate(13)">
+          <path d="M0 10 Q40 -3 78 7 L87 139 Q43 122 7 137 Z" fill="url(#nori)" stroke="#40504a" stroke-width="2"/>
+          <path d="M13 24 Q42 16 66 22 M17 42 Q43 33 70 39 M21 116 Q48 107 74 114" fill="none" stroke="#708078" stroke-opacity=".14" stroke-width="2"/>
+          <path d="M7 10 L78 7" stroke="#82918a" stroke-opacity=".3" stroke-width="3"/>
+        </g>
+
+        <!-- Tofu block -->
+        <g transform="translate(425 407) rotate(-12)">
+          <path d="M0 18 L55 0 L100 20 L45 41 Z" fill="url(#tofuTop)"/>
+          <path d="M0 18 L45 41 L45 91 L0 66 Z" fill="#c7ad74"/>
+          <path d="M45 41 L100 20 L98 68 L45 91 Z" fill="url(#tofuSide)"/>
+          <path d="M8 20 L54 6 L89 21" fill="none" stroke="#fff9dc" stroke-opacity=".55" stroke-width="3"/>
+          <path d="M54 48 L54 80 M74 40 L75 70" stroke="#8e7147" stroke-opacity=".35" stroke-width="2"/>
+          <circle cx="24" cy="40" r="3" fill="#9f8152" opacity=".35"/>
+          <circle cx="72" cy="55" r="4" fill="#80643e" opacity=".3"/>
+        </g>
+
+        <!-- Mushrooms -->
+        <g class="garnish" transform="translate(662 478) rotate(-18)">
+          <path d="M-47 10 Q-39 -40 0 -42 Q39 -40 49 10 Q4 37 -47 10Z" fill="url(#mushroom)" stroke="#c18a55" stroke-opacity=".35" stroke-width="2"/>
+          <path d="M-40 10 Q0 -9 43 10 Q0 30 -40 10Z" fill="#d2aa72"/>
+          <path d="M0 -4 V19 M-20 1 L-12 20 M20 1 L12 20 M-33 7 L-23 20 M33 7 L23 20" stroke="#8c6745" stroke-width="2"/>
+          <path d="M-28 -13 Q0 -35 28 -13" fill="none" stroke="#e0ac72" stroke-opacity=".25" stroke-width="3"/>
+        </g>
+        <g class="garnish" transform="translate(715 532) rotate(24) scale(.72)">
+          <path d="M-47 10 Q-39 -40 0 -42 Q39 -40 49 10 Q4 37 -47 10Z" fill="url(#mushroom)" stroke="#c18a55" stroke-opacity=".35" stroke-width="2"/>
+          <path d="M-40 10 Q0 -9 43 10 Q0 30 -40 10Z" fill="#d2aa72"/>
+          <path d="M0 -4 V19 M-20 1 L-12 20 M20 1 L12 20 M-33 7 L-23 20 M33 7 L23 20" stroke="#8c6745" stroke-width="2"/>
+        </g>
+
+        <!-- Sweetcorn -->
+        <g fill="#f4c34f" stroke="#ffe19a" stroke-width="1.5">
+          <ellipse cx="475" cy="515" rx="13" ry="18" transform="rotate(-24 475 515)"/>
+          <ellipse cx="506" cy="529" rx="13" ry="18" transform="rotate(13 506 529)"/>
+          <ellipse cx="526" cy="507" rx="13" ry="18" transform="rotate(-12 526 507)"/>
+          <ellipse cx="554" cy="535" rx="13" ry="18" transform="rotate(25 554 535)"/>
+          <ellipse cx="578" cy="515" rx="13" ry="18" transform="rotate(-18 578 515)"/>
+        </g>
+        <g fill="#fff1ad" opacity=".65">
+          <ellipse cx="471" cy="508" rx="4" ry="7" transform="rotate(-24 471 508)"/>
+          <ellipse cx="502" cy="522" rx="4" ry="7" transform="rotate(13 502 522)"/>
+          <ellipse cx="522" cy="500" rx="4" ry="7" transform="rotate(-12 522 500)"/>
+          <ellipse cx="550" cy="528" rx="4" ry="7" transform="rotate(25 550 528)"/>
+          <ellipse cx="574" cy="508" rx="4" ry="7" transform="rotate(-18 574 508)"/>
+        </g>
+
+        <!-- Scallions -->
+        <g fill="none" stroke="#8fb95b" stroke-width="8">
+          <ellipse cx="399" cy="492" rx="15" ry="8" transform="rotate(20 399 492)"/>
+          <ellipse cx="583" cy="420" rx="14" ry="7" transform="rotate(-15 583 420)"/>
+          <ellipse cx="628" cy="550" rx="15" ry="8" transform="rotate(12 628 550)"/>
+          <ellipse cx="792" cy="492" rx="14" ry="7" transform="rotate(-25 792 492)"/>
+          <ellipse cx="548" cy="557" rx="14" ry="7" transform="rotate(22 548 557)"/>
+        </g>
+        <g fill="none" stroke="#d0df8b" stroke-width="2" opacity=".8">
+          <ellipse cx="399" cy="490" rx="15" ry="8" transform="rotate(20 399 490)"/>
+          <ellipse cx="583" cy="418" rx="14" ry="7" transform="rotate(-15 583 418)"/>
+          <ellipse cx="628" cy="548" rx="15" ry="8" transform="rotate(12 628 548)"/>
+          <ellipse cx="792" cy="490" rx="14" ry="7" transform="rotate(-25 792 490)"/>
+          <ellipse cx="548" cy="555" rx="14" ry="7" transform="rotate(22 548 555)"/>
+        </g>
+
+        <!-- Chili oil and sesame -->
+        <g fill="#d94a1f" opacity=".8">
+          <ellipse cx="456" cy="457" rx="13" ry="5" transform="rotate(-18 456 457)"/>
+          <ellipse cx="610" cy="535" rx="12" ry="5"/>
+          <ellipse cx="781" cy="453" rx="9" ry="4" transform="rotate(20 781 453)"/>
+          <ellipse cx="550" cy="393" rx="8" ry="3"/>
+        </g>
+        <g fill="#ffe2a0" opacity=".65" filter="url(#tinyGlow)">
+          <ellipse cx="397" cy="456" rx="16" ry="8" transform="rotate(18 397 456)"/>
+          <ellipse cx="645" cy="519" rx="14" ry="7"/>
+          <ellipse cx="523" cy="548" rx="13" ry="6"/>
+        </g>
+        <g fill="#fff0c4">
+          <ellipse cx="474" cy="475" rx="5" ry="2" transform="rotate(25 474 475)"/>
+          <ellipse cx="566" cy="475" rx="5" ry="2" transform="rotate(-20 566 475)"/>
+          <ellipse cx="604" cy="434" rx="5" ry="2" transform="rotate(40 604 434)"/>
+          <ellipse cx="686" cy="435" rx="5" ry="2" transform="rotate(-35 686 435)"/>
+          <ellipse cx="749" cy="548" rx="5" ry="2"/>
+          <ellipse cx="423" cy="520" rx="5" ry="2" transform="rotate(30 423 520)"/>
+          <ellipse cx="530" cy="454" rx="5" ry="2" transform="rotate(-15 530 454)"/>
+          <ellipse cx="643" cy="488" rx="5" ry="2" transform="rotate(45 643 488)"/>
+        </g>
+      </g>
+
+      <path d="M324 480 C350 560 849 560 876 480" fill="none" stroke="#b39a70" stroke-opacity=".35" stroke-width="4"/>
+      <path d="M337 494 C390 589 811 589 863 494" fill="none" stroke="#050908" stroke-opacity=".65" stroke-width="7"/>
+      <path d="M355 445 C430 363 745 353 835 438" fill="none" stroke="#e0c28c" stroke-opacity=".26" stroke-width="4" stroke-linecap="round"/>
+      <ellipse cx="600" cy="798" rx="101" ry="13" fill="#090d0c" opacity=".8"/>
+    </g>
+  </g>
+</svg>
+<script>
+(() => {
+  const svg = document.getElementById('scene');
+  const camera = document.getElementById('camera');
+  const steam = [...document.querySelectorAll('#steam path')];
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let pointerX = 0, pointerY = 0, currentX = 0, currentY = 0;
+  let width = 1200, height = 950;
+  let frame = 0;
+
+  const origins = [455, 525, 600, 675, 745, 810];
+  const widths = [12, 18, 14, 20, 13, 10];
+
+  function updateSteam(time) {
+    steam.forEach((path, i) => {
+      const x = origins[i];
+      const phase = i * 1.37;
+      const sway = Math.sin(time * 0.00065 + phase) * (25 + i * 2);
+      const sway2 = Math.cos(time * 0.00048 + phase) * 32;
+      const lift = Math.sin(time * 0.0008 + phase) * 8;
+      const topX = x + sway + currentX * (8 + i);
+      const middleX = x - sway2 * .45 + currentX * 4;
+      path.setAttribute('d',
+        `M ${x} ${426 + lift} C ${x - 30} ${365 + lift}, ${middleX + 28} ${323 + lift}, ${middleX} ${274 + lift} ` +
+        `S ${topX - 25} ${177 + lift}, ${topX} ${92 + lift}`
+      );
+      path.setAttribute('stroke-width', widths[i]);
+    });
+  }
+
+  function resize() {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const aspect = w / h;
+    width = aspect < .8 ? 720 : Math.max(1200, 950 * aspect);
+    height = width / aspect;
+    const centerY = aspect < .8 ? 490 : 475;
+    svg.setAttribute('viewBox', `${600 - width / 2} ${centerY - height / 2} ${width} ${height}`);
+  }
+
+  function render(time) {
+    currentX += (pointerX - currentX) * .055;
+    currentY += (pointerY - currentY) * .055;
+    camera.setAttribute('transform',
+      `translate(${currentX * 10} ${currentY * 7}) rotate(${currentX * 1.25} 600 540)`
+    );
+    updateSteam(time);
+    frame = requestAnimationFrame(render);
+  }
+
+  function start() {
+    if (frame) cancelAnimationFrame(frame);
+    frame = 0;
+    resize();
+    if (reduced.matches) {
+      updateSteam(0);
+      camera.setAttribute('transform', 'translate(0 0)');
+    } else {
+      frame = requestAnimationFrame(render);
+    }
+  }
+
+  window.addEventListener('pointermove', event => {
+    if (reduced.matches) return;
+    pointerX = (event.clientX / window.innerWidth - .5) * 2;
+    pointerY = (event.clientY / window.innerHeight - .5) * 2;
+  }, { passive: true });
+
+  document.documentElement.addEventListener('pointerleave', () => {
+    pointerX = pointerY = 0;
+  });
+  window.addEventListener('resize', resize, { passive: true });
+  reduced.addEventListener('change', start);
+  start();
+})();
+</script>
+</body>
+</html>

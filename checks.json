@@ -558,6 +558,54 @@
       "reward": 1,
       "violations": []
     },
+    "mistralai/mistral-5-nano/max": {
+      "reward": 1,
+      "violations": []
+    },
+    "mistralai/mistral-5-nano/xhigh": {
+      "reward": 1,
+      "violations": []
+    },
+    "mistralai/mistral-5-nano/high": {
+      "reward": 1,
+      "violations": []
+    },
+    "mistralai/mistral-5-nano/medium": {
+      "reward": 1,
+      "violations": []
+    },
+    "mistralai/mistral-5-nano/low": {
+      "reward": 1,
+      "violations": []
+    },
+    "mistralai/mistral-5-nano/none": {
+      "reward": 1,
+      "violations": []
+    },
+    "mistralai/mistral-5-flash/max": {
+      "reward": 1,
+      "violations": []
+    },
+    "mistralai/mistral-5-flash/xhigh": {
+      "reward": 1,
+      "violations": []
+    },
+    "mistralai/mistral-5-flash/high": {
+      "reward": 1,
+      "violations": []
+    },
+    "mistralai/mistral-5-flash/medium": {
+      "reward": 1,
+      "violations": []
+    },
+    "mistralai/mistral-5-flash/low": {
+      "reward": 1,
+      "violations": []
+    },
+    "mistralai/mistral-5-flash/none": {
+      "reward": 1,
+      "violations": []
+    },
     "mistralai/mistral-large-4-0/default": {
       "reward": 1,
       "violations": []

@@ -1,0 +1,397 @@
+{
+  "$schema": "https://stbenjam.github.io/ramen-bench/schemas/transcript.schema.json",
+  "schemaVersion": 1,
+  "runId": "mistralai/mistral-5-nano/none",
+  "sessionId": "01a289df-e863-7169-aa7c-3089ef020a87",
+  "sourceFormat": "harbor-atif",
+  "events": [
+    {
+      "type": "message",
+      "role": "user",
+      "content": "Create a single-file HTML page (/app/index.html) with all CSS and JavaScript inline and zero external assets. Never use image generation tools or models. Draw the scene with code (HTML, CSS, SVG, canvas or WebGL); embedded raster artwork is disallowed. Render a dark, atmospheric hero scene featuring a single, steaming bowl of vegan ramen as the sole visual focus. Make the dish feel alive and appetizing — with natural motion, ambient warmth, and interactive response to the mouse. Keep the scene pure (no UI, text, or menus), responsive on all screens, and respectful of prefers-reduced-motion.",
+      "timestamp": "2026-12-18T15:58:02.422Z"
+    },
+    {
+      "type": "tool_call",
+      "id": "ZFdf5mKjf",
+      "tool": "bash",
+      "input": {
+        "command": "ls -la /app && find /app -maxdepth 2 -type f -not -path '/app/.git/*' -print | head -50",
+        "timeout": 10
+      },
+      "timestamp": "2026-12-18T15:58:03.408Z"
+    },
+    {
+      "type": "tool_result",
+      "callId": "ZFdf5mKjf",
+      "output": "total 1\ndrwxr-xr-x 1 root root  27 Nov 11 02:08 .\ndrwxr-xr-x 1 root root 200 Dec 18 15:57 ..",
+      "timestamp": "2026-12-18T15:58:03.408Z"
+    },
+    {
+      "type": "tool_call",
+      "id": "MemLH5ijW",
+      "tool": "bash",
+      "input": {
+        "command": "which node && node --version && which chromium || which chromium-browser || which google-chrome || true",
+        "timeout": 10
+      },
+      "timestamp": "2026-12-18T15:58:14.008Z"
+    },
+    {
+      "type": "tool_result",
+      "callId": "MemLH5ijW",
+      "output": "/root/.nvm/versions/node/v22.24.0/bin/node\nv22.24.0\n/usr/bin/chromium",
+      "timestamp": "2026-12-18T15:58:14.008Z"
+    },
+    {
+      "type": "tool_call",
+      "id": "zngDvkvRN",
+      "tool": "bash",
+      "input": {
+        "command": "node -e \"try{console.log(require.resolve('playwright'))}catch(e){console.log('no playwright')} try{console.log(require.resolve('puppeteer'))}catch(e){console.log('no puppeteer')}\"",
+        "timeout": 10
+      },
+      "timestamp": "2026-12-18T15:58:14.922Z"
+    },
+    {
+      "type": "tool_result",
+      "callId": "zngDvkvRN",
+      "output": "no playwright\nno puppeteer",
+      "timestamp": "2026-12-18T15:58:14.922Z"
+    },
+    {
+      "type": "tool_call",
+      "id": "LzLckT58C",
+      "tool": "write",
+      "input": {
+        "path": "/app/index.html",
+        "content": "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\">\n<style>\n  :root { color-scheme: dark; }\n  * { box-sizing: border-box; }\n  html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }\n  body { background: #060a0e; }\n  .scene {\n    position: fixed;\n    inset: 0;\n    overflow: hidden;\n    isolation: isolate;\n    background:\n      radial-gradient(ellipse at 50% 43%, rgba(139, 74, 31, .20) 0%, rgba(65, 43, 30, .10) 29%, transparent 64%),\n      radial-gradient(ellipse at 50% 110%, #142124 0%, #0b1319 39%, #060a0e 76%, #04070a 100%);\n  }\n  .scene::after {\n    content: \"\";\n    position: absolute;\n    inset: 0;\n    pointer-events: none;\n    box-shadow: inset 0 0 18vmin 5vmin rgba(0, 0, 0, .52);\n    z-index: 4;\n  }\n  #atmosphere, #scene {\n    position: absolute;\n    inset: 0;\n    width: 100%;\n    height: 100%;\n    pointer-events: none;\n  }\n  #atmosphere { z-index: 1; }\n  #scene { z-index: 2; overflow: visible; }\n  .warm-aura {\n    position: absolute;\n    z-index: 0;\n    left: 50%;\n    top: 43%;\n    width: 72vmin;\n    height: 58vmin;\n    transform: translate(-50%, -50%);\n    border-radius: 50%;\n    background: radial-gradient(ellipse, rgba(238, 139, 54, .13), rgba(146, 73, 28, .055) 42%, transparent 72%);\n    filter: blur(18px);\n    animation: aura-breathe 7s ease-in-out infinite;\n    pointer-events: none;\n  }\n  .steam-soft { stroke-width: 20; opacity: .12; }\n  .steam-fine { stroke-width: 3.2; opacity: .42; }\n  .bowl-rig { transform-origin: 600px 600px; will-change: transform; }\n  @keyframes aura-breathe {\n    0%, 100% { opacity: .65; transform: translate(-50%, -50%) scale(.96); }\n    50% { opacity: 1; transform: translate(-50%, -50%) scale(1.06); }\n  }\n  @media (prefers-reduced-motion: reduce) {\n    .warm-aura { animation: none; }\n    *, *::before, *::after { animation: none !important; transition: none !important; }\n  }\n</style>\n</head>\n<body>\n<div class=\"scene\" aria-hidden=\"true\">\n  <div class=\"warm-aura\"></div>\n  <canvas id=\"atmosphere\"></canvas>\n  <svg id=\"scene\" viewBox=\"0 0 1200 900\" preserveAspectRatio=\"xMidYMid meet\" xmlns=\"http://www.w3.org/2000/svg\">\n    <defs>\n      <radialGradient id=\"halo\" cx=\"50%\" cy=\"50%\" r=\"50%\">\n        <stop offset=\"0\" stop-color=\"#c57735\" stop-opacity=\".22\"/>\n        <stop offset=\".46\" stop-color=\"#8b4c25\" stop-opacity=\".11\"/>\n        <stop offset=\"1\" stop-color=\"#3c2b23\" stop-opacity=\"0\"/>\n      </radialGradient>\n      <linearGradient id=\"rim\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\">\n        <stop offset=\"0\" stop-color=\"#d2a56b\"/>\n        <stop offset=\".18\" stop-color=\"#8c6748\"/>\n        <stop offset=\".52\" stop-color=\"#3c4643\"/>\n        <stop offset=\".82\" stop-color=\"#192a2d\"/>\n        <stop offset=\"1\" stop-color=\"#b17b4d\"/>\n      </linearGradient>\n      <linearGradient id=\"frontRim\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"0\">\n        <stop offset=\"0\" stop-color=\"#6d4b36\"/>\n        <stop offset=\".28\" stop-color=\"#d0a16a\"/>\n        <stop offset=\".52\" stop-color=\"#80604a\"/>\n        <stop offset=\".78\" stop-color=\"#d0a16a\"/>\n        <stop offset=\"1\" stop-color=\"#4b3c32\"/>\n      </linearGradient>\n      <linearGradient id=\"body\" x1=\"0\" y1=\"0\" x2=\".25\" y2=\"1\">\n        <stop offset=\"0\" stop-color=\"#3f514c\"/>\n        <stop offset=\".25\" stop-color=\"#25383a\"/>\n        <stop offset=\".7\" stop-color=\"#111f25\"/>\n        <stop offset=\"1\" stop-color=\"#091319\"/>\n      </linearGradient>\n      <radialGradient id=\"well\" cx=\"48%\" cy=\"38%\" r=\"70%\">\n        <stop offset=\"0\" stop-color=\"#714729\"/>\n        <stop offset=\".58\" stop-color=\"#3c2c25\"/>\n        <stop offset=\"1\" stop-color=\"#151d20\"/>\n      </radialGradient>\n      <radialGradient id=\"broth\" cx=\"44%\" cy=\"35%\" r=\"72%\">\n        <stop offset=\"0\" stop-color=\"#f2bd68\"/>\n        <stop offset=\".30\" stop-color=\"#d78b3e\"/>\n        <stop offset=\".67\" stop-color=\"#a55729\"/>\n        <stop offset=\"1\" stop-color=\"#5c3024\"/>\n      </radialGradient>\n      <linearGradient id=\"noodle\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\">\n        <stop offset=\"0\" stop-color=\"#ffe09a\"/>\n        <stop offset=\".4\" stop-color=\"#efbd62\"/>\n        <stop offset=\"1\" stop-color=\"#bd7734\"/>\n      </linearGradient>\n      <linearGradient id=\"nori\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\">\n        <stop offset=\"0\" stop-color=\"#263b32\"/>\n        <stop offset=\".5\" stop-color=\"#101e1c\"/>\n        <stop offset=\"1\" stop-color=\"#071311\"/>\n      </linearGradient>\n      <linearGradient id=\"leaf\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\">\n        <stop offset=\"0\" stop-color=\"#a9b96b\"/>\n        <stop offset=\".35\" stop-color=\"#5f8750\"/>\n        <stop offset=\"1\" stop-color=\"#244d3b\"/>\n      </linearGradient>\n      <linearGradient id=\"stem\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\">\n        <stop offset=\"0\" stop-color=\"#eff0b5\"/>\n        <stop offset=\"1\" stop-color=\"#a8bd78\"/>\n      </linearGradient>\n      <linearGradient id=\"mushroom\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\">\n        <stop offset=\"0\" stop-color=\"#c28b5d\"/>\n        <stop offset=\"1\" stop-color=\"#70432f\"/>\n      </linearGradient>\n      <linearGradient id=\"tofuTop\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\">\n        <stop offset=\"0\" stop-color=\"#fff0b0\"/>\n        <stop offset=\"1\" stop-color=\"#e5bd70\"/>\n      </linearGradient>\n      <linearGradient id=\"steamStroke\" x1=\"0\" y1=\"1\" x2=\"0\" y2=\"0\">\n        <stop offset=\"0\" stop-color=\"#f7d5a0\" stop-opacity=\".08\"/>\n        <stop offset=\".25\" stop-color=\"#f7dfbc\" stop-opacity=\".72\"/>\n        <stop offset=\".7\" stop-color=\"#e9e5d7\" stop-opacity=\".42\"/>\n        <stop offset=\"1\" stop-color=\"#e9e5d7\" stop-opacity=\"0\"/>\n      </linearGradient>\n      <filter id=\"blur30\" x=\"-60%\" y=\"-60%\" width=\"220%\" height=\"220%\"><feGaussianBlur stdDeviation=\"30\"/></filter>\n      <filter id=\"blur12\" x=\"-60%\" y=\"-60%\" width=\"220%\" height=\"220%\"><feGaussianBlur stdDeviation=\"12\"/></filter>\n      <filter id=\"steamBlur\" x=\"-60%\" y=\"-30%\" width=\"220%\" height=\"160%\"><feGaussianBlur stdDeviation=\"7\"/></filter>\n      <filter id=\"shadow\" x=\"-40%\" y=\"-60%\" width=\"180%\" height=\"220%\"><feGaussianBlur stdDeviation=\"18\"/></filter>\n      <filter id=\"ingredientShadow\" x=\"-30%\" y=\"-40%\" width=\"170%\" height=\"190%\"><feDropShadow dx=\"0\" dy=\"7\" stdDeviation=\"5\" flood-color=\"#2a160e\" flood-opacity=\".55\"/></filter>\n      <clipPath id=\"brothClip\"><ellipse cx=\"600\" cy=\"560\" rx=\"334\" ry=\"118\"/></clipPath>\n    </defs>\n\n    <ellipse cx=\"600\" cy=\"520\" rx=\"570\" ry=\"330\" fill=\"url(#halo)\"/>\n    <ellipse cx=\"600\" cy=\"460\" rx=\"300\" ry=\"220\" fill=\"#d17a35\" opacity=\".055\" filter=\"url(#blur30)\"/>\n\n    <g id=\"steamBack\" fill=\"none\" stroke=\"url(#steamStroke)\" stroke-linecap=\"round\" filter=\"url(#steamBlur)\"></g>\n    <g id=\"steamFront\" fill=\"none\" stroke=\"url(#steamStroke)\" stroke-linecap=\"round\"></g>\n\n    <g id=\"bowlRig\" class=\"bowl-rig\">\n      <ellipse cx=\"600\" cy=\"792\" rx=\"342\" ry=\" forty\" fill=\"#000\" opacity=\".72\" filter=\"url(#shadow)\"/>\n      <ellipse cx=\"600\" cy=\"790\" rx=\"300\" ry=\"29\" fill=\"#000\" opacity=\".68\" filter=\"url(#shadow)\"/>\n\n      <path d=\"M220 560 C238 690 355 790 600 802 C845 790 962 690 980 560 C920 636 790 680 600 680 C410 680 280 636 220 560Z\" fill=\"url(#body)\"/>\n      <path d=\"M276 654 C350 746 467 775 600 778 C733 775 850 746 924 654\" fill=\"none\" stroke=\"#5b6b5f\" stroke-width=\"3\" opacity=\".28\"/>\n      <path d=\"M315 704 C405 770 795 770 885 704\" fill=\"none\" stroke=\"#071116\" stroke-width=\"12\" opacity=\".35\"/>\n      <path d=\"M286 615 C330 673 403 701 477 714\" fill=\"none\" stroke=\"#809080\" stroke-width=\"4\" stroke-linecap=\"round\" opacity=\".16\"/>\n\n      <ellipse cx=\"600\" cy=\"560\" rx=\"380\" ry=\"165\" fill=\"url(#rim)\"/>\n      <ellipse cx=\"600\" cy=\"560\" rx=\"348\" ry=\"132\" fill=\"url(#well)\"/>\n      <ellipse cx=\"600\" cy=\"560\" rx=\"334\" ry=\"118\" fill=\"url(#broth)\"/>\n\n      <g clip-path=\"url(#brothClip)\">\n        <ellipse cx=\"524\" cy=\"515\" rx=\"190\" ry=\"52\" fill=\"#ffd88a\" opacity=\".14\" filter=\"url(#blur12)\"/>\n        <path d=\"M292 555 C370 477 447 500 505 540 S640 616 723 558 S838 493 908 548\" fill=\"none\" stroke=\"#ffd787\" stroke-width=\"4\" opacity=\".25\"/>\n        <path d=\"M303 594 C408 649 502 599 579 621 S754 653 891 574\" fill=\"none\" stroke=\"#6e3525\" stroke-width=\"5\" opacity=\".32\"/>\n        <path d=\"M350 530 C426 568 471 526 534 519 S665 485 742 518\" fill=\"none\" stroke=\"#ffe0a0\" stroke-width=\"3\" opacity=\".18\"/>\n\n        <g fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n          <path d=\"M326 557 C398 488 460 617 535 544 S665 487 742 553 S832 607 879 538\" stroke=\"#9b542d\" stroke-width=\"14\" opacity=\".55\"/>\n          <path d=\"M326 557 C398 488 460 617 535 544 S665 487 742 553 S832 607 879 538\" stroke=\"url(#noodle)\" stroke-width=\"9\"/>\n          <path d=\"M339 512 C427 574 469 470 553 518 S677 610 757 535 S829 480 866 514\" stroke=\"#a65e30\" stroke-width=\"13\" opacity=\".55\"/>\n          <path d=\"M339 512 C427 574 469 470 553 518 S677 610 757 535 S829 480 866 514\" stroke=\"url(#noodle)\" stroke-width=\"8\"/>\n          <path d=\"M361 604 C431 530 493 652 573 579 S712 518 787 590 S843 612 858 579\" stroke=\"#9e572d\" stroke-width=\"14\" opacity=\".5\"/>\n          <path d=\"M361 604 C431 530 493 652 573 579 S712 518 787 590 S843 612 858 579\" stroke=\"url(#noodle)\" stroke-width=\"9\"/>\n          <path d=\"M392 470 C447 528 514 463 567 492 S675 553 729 478\" stroke=\"#f5c56d\" stroke-width=\"7\" opacity=\".9\"/>\n          <path d=\"M414 635 C487 574 533 635 610 614 S737 563 813 626\" stroke=\"#f5c56d\" stroke-width=\"7\" opacity=\".85\"/>\n        </g>\n\n        <g transform=\"translate(748 474) rotate(13)\" filter=\"url(#ingredientShadow)\">\n          <path d=\"M-48-78 L46-72 L53 70 L-43 78 L-53-61Z\" fill=\"url(#nori)\"/>\n          <path d=\"M-35-59 L30-55 M-37-38 L34-34 M-38 44 L35 40 M-36 59 L32 55\" stroke=\"#658066\" stroke-width=\"2\" opacity=\".28\"/>\n          <path d=\"M-44-70 L-47 62\" stroke=\"#8a9a72\" stroke-width=\"2\" opacity=\".22\"/>\n        </g>\n\n        <g filter=\"url(#ingredientShadow)\">\n          <path d=\"M394 582 C406 535 404 490 375 450\" fill=\"none\" stroke=\"url(#stem)\" stroke-width=\"25\" stroke-linecap=\"round\"/>\n          <path d=\"M420 574 C431 524 440 486 423 449\" fill=\"none\" stroke=\"url(#stem)\" stroke-width=\"18\" stroke-linecap=\"round\"/>\n          <path d=\"M389 493 C343 493 321 455 340 419 C379 416 415 447 411 486Z\" fill=\"url(#leaf)\"/>\n          <path d=\"M416 470 C403 423 424 393 458 398 C475 435 459 469 423 493Z\" fill=\"url(#leaf)\"/>\n          <path d=\"M376 526 C337 526 316 500 322 469 C357 463 386 485 391 515Z\" fill=\"#416d45\"/>\n          <path d=\"M348 435 C370 449 385 466 398 487 M443 414 C432 439 425 459 420 476\" fill=\"none\" stroke=\"#b4c47c\" stroke-width=\"3\" opacity=\".42\"/>\n        </g>\n\n        <g transform=\"translate(493 466) rotate(-17)\" filter=\"url(#ingredientShadow)\">\n          <path d=\"M-48 0 C-45-39 45-39 48 0 C25-11-25-11-48 0Z\" fill=\"url(#mushroom)\"/>\n          <path d=\"M-6 0 L-14 53 Q0 65 14 53 L6 0Z\" fill=\"#d6a16c\"/>\n          <path d=\"M-35-5 C-20-25 20-25 35-5\" fill=\"none\" stroke=\"#e0ad78\" stroke-width=\"3\" opacity=\".55\"/>\n          <path d=\"M-13 10 L-18 48 M13 10 L18 48\" stroke=\"#8c5b40\" stroke-width=\"2\" opacity=\".6\"/>\n        </g>\n        <g transform=\"translate(566 445) rotate(12) scale(.82)\" filter=\"url(#ingredientShadow)\">\n          <path d=\"M-48 0 C-45-39 45-39 48 0 C25-11-25-11-48 0Z\" fill=\"url(#mushroom)\"/>\n          <path d=\"M-6 0 L-14 53 Q0 65 14 53 L6 0Z\" fill=\"#d6a16c\"/>\n          <path d=\"M-35-5 C-20-25 20-25 35-5\" fill=\"none\" stroke=\"#e0ad78\" stroke-width=\"3\" opacity=\".55\"/>\n        </g>\n\n        <g filter=\"url(#ingredientShadow)\">\n          <path d=\"M650 548 L711 537 L738 559 L676 573Z\" fill=\"url(#tofuTop)\"/>\n          <path d=\"M650 548 L676 573 L676 614 L650 588Z\" fill=\"#bd8c50\"/>\n          <path d=\"M676 573 L738 559 L735 598 L676 614Z\" fill=\"#d6a55e\"/>\n          <path d=\"M718 585 L766 576 L787 595 L739 607Z\" fill=\"url(#tofuTop)\"/>\n          <path d=\"M718 585 L739 607 L739 641 L718 619Z\" fill=\"#c18e50\"/>\n          <path d=\"M739 607 L787 595 L784 628 L739 641Z\" fill=\"#daa963\"/>\n          <path d=\"M594 571 L632 564 L651 581 L613 591Z\" fill=\"#f7dda0\"/>\n          <path d=\"M594 571 L613 591 L613 620 L594 599Z\" fill=\"#bc8b50\"/>\n          <path d=\"M613 591 L651 581 L649 609 L613 620Z\" fill=\"#d5a45e\"/>\n        </g>\n\n        <g fill=\"none\" stroke-linecap=\"round\" filter=\"url(#ingredientShadow)\">\n          <ellipse cx=\"466\" cy=\"567\" rx=\"13\" ry=\"7\" transform=\"rotate(-24 466 567)\" stroke=\"#b7d47c\" stroke-width=\"6\"/>\n          <ellipse cx=\"531\" cy=\"587\" rx=\"14\" ry=\"7\" transform=\"rotate(18 531 587)\" stroke=\"#87b96a\" stroke-width=\"6\"/>\n          <ellipse cx=\"615\" cy=\"523\" rx=\"13\" ry=\"7\" transform=\"rotate(-16 615 523)\" stroke=\"#c2d98a\" stroke-width=\"6\"/>\n          <ellipse cx=\"789\" cy=\"551\" rx=\"13\" ry=\"7\" transform=\"rotate(28 789 551)\" stroke=\"#9fc777\" stroke-width=\"6\"/>\n          <ellipse cx=\"544\" cy=\"454\" rx=\"12\" ry=\"6\" transform=\"rotate(22 544 454)\" stroke=\"#b1d17b\" stroke-width=\"5\"/>\n          <ellipse cx=\"683\" cy=\"633\" rx=\"13\" ry=\"7\" transform=\"rotate(-18 683 633)\" stroke=\"#8dbb6c\" stroke-width=\"6\"/>\n        </g>\n\n        <g fill=\"#b83e2d\" filter=\"url(#ingredientShadow)\">\n          <path d=\"M575 488 C588 477 607 482 609 495 C597 505 580 501 575 488Z\"/>\n          <path d=\"M579 489 C588 485 597 487 601 493\" fill=\"none\" stroke=\"#ef8060\" stroke-width=\"3\"/>\n          <path d=\"M807 583 C819 573 836 579 837 591 C825 600 810 596 807 583Z\"/>\n        </g>\n\n        <g fill=\"#ffe3a1\" opacity=\".85\">\n          <ellipse cx=\"452\" cy=\"536\" rx=\"4\" ry=\"2\" transform=\"rotate(25 452 536)\"/>\n          <ellipse cx=\"588\" cy=\"553\" rx=\"4\" ry=\"2\" transform=\"rotate(-20 588 553)\"/>\n          <ellipse cx=\"664\" cy=\"518\" rx=\"4\" ry=\"2\" transform=\"rotate(35 664 518)\"/>\n          <ellipse cx=\"756\" cy=\"607\" rx=\"4\" ry=\"2\" transform=\"rotate(-25 756 607)\"/>\n          <ellipse cx=\"510\" cy=\"615\" rx=\"4\" ry=\"2\" transform=\"rotate(15 510 615)\"/>\n          <ellipse cx=\"714\" cy=\"485\" rx=\"4\" ry=\"2\" transform=\"rotate(20 714 485)\"/>\n        </g>\n        <ellipse cx=\"600\" cy=\"560\" rx=\"334\" ry=\"118\" fill=\"none\" stroke=\"#f6bd69\" stroke-width=\"3\" opacity=\".22\"/>\n      </g>\n\n      <path d=\"M224 559 C297 704 903 704 976 559\" fill=\"none\" stroke=\"url(#frontRim)\" stroke-width=\"8\" opacity=\".82\"/>\n      <path d=\"M260 490 C353 391 847 391 940 490\" fill=\"none\" stroke=\"#f0c488\" stroke-width=\"5\" stroke-linecap=\"round\" opacity=\".5\"/>\n      <path d=\"M282 465 C371 400 493 397 554 407\" fill=\"none\" stroke=\"#fff0c1\" stroke-width=\"3\" stroke-linecap=\"round\" opacity=\".32\"/>\n      <path d=\"M250 605 C312 675 403 704 493 714\" fill=\"none\" stroke=\"#e0b27a\" stroke-width=\"3\" stroke-linecap=\"round\" opacity=\".3\"/>\n    </g>\n  </svg>\n</div>\n<script>\n(() => {\n  const svg = document.getElementById('scene');\n  const rig = document.getElementById('bowlRig');\n  const softSteam = document.getElementById('steamBack');\n  const fineSteam = document.getElementById('steamFront');\n  const canvas = document.getElementById('atmosphere');\n  const ctx = canvas.getContext('2d');\n  const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');\n  const NS = 'http://www.w3.org/2000/svg';\n  let reduced = motionQuery.matches;\n  let frame = 0;\n  let pointerX = 0, pointerY = 0;\n  let smoothX = 0, smoothY = 0;\n  let width = 0, height = 0, dpr = 1;\n  let particles = [];\n\n  for (let i = 0; i < 8; i++) {\n    const soft = document.createElementNS(NS, 'path');\n    const fine = document.createElementNS(NS, 'path');\n    soft.setAttribute('class', 'steam-soft');\n    fine.setAttribute('class', 'steam-fine');\n    soft.dataset.index = i;\n    fine.dataset.index = i;\n    softSteam.appendChild(soft);\n    fineSteam.appendChild(fine);\n  }\n\n  function makeParticles() {\n    particles = Array.from({ length: 38 }, (_, i) => ({\n      x: ((i * 73 + 19) % 101) / 101,\n      y: ((i * 47 + 31) % 97) / 97,\n      r: .55 + (i % 5) * .28,\n      speed: .000006 + (i % 7) * .0000015,\n      phase: i * 1.71\n    }));\n  }\n\n  function resize() {\n    width = window.innerWidth;\n    height = window.innerHeight;\n    dpr = Math.min(window.devicePixelRatio || 1, 2);\n    canvas.width = Math.round(width * dpr);\n    canvas.height = Math.round(height * dpr);\n    canvas.style.width = width + 'px';\n    canvas.style.height = height + 'px';\n    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);\n\n    const aspect = width / height;\n    let viewWidth, viewHeight;\n    if (aspect >= 1) {\n      viewHeight = 780;\n      viewWidth = Math.max(900, viewHeight * aspect);\n    } else {\n      viewWidth = 900;\n      viewHeight = viewWidth / aspect;\n    }\n    svg.setAttribute('viewBox', `${600 - viewWidth / 2} ${450 - viewHeight / 2} ${viewWidth} ${viewHeight}`);\n    draw(0);\n  }\n\n  function steamD(i, time) {\n    const x = 397 + i * 57 + Math.sin(time * .43 + i * 1.9) * 10;\n    const base = 468 + (i % 3) * 8;\n    const rise = 278 + (i % 4) * 29;\n    const sway = Math.sin(time * .72 + i * 1.37) * 25 + pointerX * 28;\n    const lean = pointerY * 14;\n    return `M ${x} ${base} C ${x - 28 + sway * .2} ${base - 62}, ${x + 39 + sway * .45} ${base - 119}, ${x + sway} ${base - 174} S ${x - 41 + sway * .72} ${base - rise + 42}, ${x + sway * .58 + lean} ${base - rise}`;\n  }\n\n  function drawSteam(time) {\n    const softPaths = softSteam.children;\n    const finePaths = fineSteam.children;\n    for (let i = 0; i < softPaths.length; i++) {\n      const d = steamD(i, time);\n      softPaths[i].setAttribute('d', d);\n      finePaths[i].setAttribute('d', d);\n      const pulse = reduced ? .8 : .72 + Math.sin(time * .8 + i) * .20;\n      softPaths[i].style.opacity = (.10 * pulse).toFixed(3);\n      finePaths[i].style.opacity = (.34 * pulse).toFixed(3);\n    }\n  }\n\n  function drawParticles(time) {\n    ctx.clearRect(0, 0, width, height);\n    for (const p of particles) {\n      const drift = reduced ? 0 : time * p.speed;\n      const x = ((p.x + Math.sin(time * .00012 + p.phase) * .008 + drift + 1) % 1) * width;\n      const y = ((p.y - drift * 2.8 + 1) % 1) * height;\n      const twinkle = reduced ? .32 : .20 + (Math.sin(time * .001 + p.phase) + 1) * .12;\n      ctx.beginPath();\n      ctx.fillStyle = `rgba(244, 190, 119, ${twinkle})`;\n      ctx.arc(x + pointerX * 4, y + pointerY * 3, p.r, 0, Math.PI * 2);\n      ctx.fill();\n    }\n  }\n\n  function draw(milliseconds) {\n    const time = reduced ? 0 : milliseconds;\n    if (!reduced) {\n      smoothX += (pointerX - smoothX) * .055;\n      smoothY += (pointerY - smoothY) * .055;\n      rig.setAttribute('transform', `translate(${smoothX * 11} ${smoothY * 7}) rotate(${smoothX * 1.8} 600 600)`);\n    } else {\n      smoothX = smoothY = 0;\n      rig.removeAttribute('transform');\n    }\n    drawSteam(time);\n    drawParticles(time);\n  }\n\n  function loop(milliseconds) {\n    draw(milliseconds);\n    if (!reduced) frame = requestAnimationFrame(loop);\n  }\n\n  function start() {\n    cancelAnimationFrame(frame);\n    reduced = motionQuery.matches;\n    if (reduced) {\n      pointerX = pointerY = 0;\n      draw(0);\n    } else {\n      frame = requestAnimationFrame(loop);\n    }\n  }\n\n  window.addEventListener('pointermove', event => {\n    if (reduced) return;\n    pointerX = Math.max(-1, Math.min(1, (event.clientX / width - .5) * 2));\n    pointerY = Math.max(-1, Math.min(1, (event.clientY / height - .5) * 2));\n  }, { passive: true });\n  window.addEventListener('pointerleave', () => { pointerX = pointerY = 0; });\n  window.addEventListener('resize', resize, { passive: true });\n  motionQuery.addEventListener?.('change', start);\n  makeParticles();\n  resize();\n  start();\n})();\n</script>\n</body>\n</html>\n"
+      },
+      "timestamp": "2026-12-18T15:58:40.297Z"
+    },
+    {
+      "type": "tool_result",
+      "callId": "LzLckT58C",
+      "output": "Successfully wrote to /app/index.html",
+      "timestamp": "2026-12-18T15:58:40.297Z"
+    },
+    {
+      "type": "tool_call",
+      "id": "CACIiQ4VS",
+      "tool": "edit",
+      "input": {
+        "path": "/app/index.html",
+        "edits": [
+          {
+            "oldText": "<ellipse cx=\"600\" cy=\"792\" rx=\"342\" ry=\" forty\" fill=\"#000\" opacity=\".72\" filter=\"url(#shadow)\"/>",
+            "newText": "<ellipse cx=\"600\" cy=\"792\" rx=\"342\" ry=\"48\" fill=\"#000\" opacity=\".72\" filter=\"url(#shadow)\"/>"
+          }
+        ]
+      },
+      "timestamp": "2026-12-18T15:58:41.359Z"
+    },
+    {
+      "type": "tool_result",
+      "callId": "CACIiQ4VS",
+      "output": "Successfully replaced 1 block(s) in /app/index.html.",
+      "timestamp": "2026-12-18T15:58:41.359Z"
+    },
+    {
+      "type": "tool_call",
+      "id": "Ts6zbMI6I",
+      "tool": "bash",
+      "input": {
+        "command": "chromium --headless --no-sandbox --disable-gpu --hide-scrollbars --window-size=1440,900 --screenshot=<TMP>/ramen-desktop.png file:///app/index.html ><TMP>/chromium.log 2>&1; status=$?; echo status=$status; tail -20 <TMP>/chromium.log; ls -lh <TMP>/ramen-desktop.png",
+        "timeout": 30
+      },
+      "timestamp": "2026-12-18T15:58:42.450Z"
+    },
+    {
+      "type": "tool_result",
+      "callId": "Ts6zbMI6I",
+      "output": "status=0\n[1061:1092:1218/155842.811531:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[1061:1092:1218/155842.811568:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[1061:1061:1218/155842.811680:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[1061:1061:1218/155842.816526:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[1061:1092:1218/155842.816640:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[1061:1061:1218/155842.826751:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[1061:1092:1218/155842.826791:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Failed to connect to socket /run/dbus/system_bus_socket: No such file or directory\n[1061:1092:1218/155842.826837:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Failed to connect to socket /run/dbus/system_bus_socket: No such file or directory\n[1061:1061:1218/155842.826992:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[1061:1092:1218/155842.827144:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[1061:1061:1218/155842.829122:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[1061:1061:1218/155842.846924:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.Properties.GetAll: object_path= /org/freedesktop/UPower/devices/DisplayDevice: unknown error type: \n[1061:1061:1218/155842.846979:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[1061:1092:1218/155842.847083:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[1061:1061:1218/155842.859202:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n[1061:1092:1218/155842.859354:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[1061:1061:1218/155842.882176:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: \n760928 bytes written to file <TMP>/ramen-desktop.png\n[1218/155843.928187:ERROR:third_party/crashpad/crashpad/util/linux/socket.cc:182] incorrect payload size 0\n[1218/155843.929440:ERROR:third_party/crashpad/crashpad/util/linux/socket.cc:182] incorrect payload size 0\n-rw-r--r-- 1 root root 744K Dec 18 15:58 <TMP>/ramen-desktop.png",
+      "timestamp": "2026-12-18T15:58:42.450Z"
+    },
+    {
+      "type": "tool_call",
+      "id": "u3cRmOAYn",
+      "tool": "read",
+      "input": {
+        "path": "<TMP>/ramen-desktop.png",
+        "offset": 1,
+        "limit": 1
+      },
+      "timestamp": "2026-12-18T15:58:44.584Z"
+    },
+    {
+      "type": "tool_result",
+      "callId": "u3cRmOAYn",
+      "output": [
+        {
+          "type": "text",
+          "text": "Read image file [image/png]"
+        },
+        {
+          "type": "image",
+          "source": {
+            "media_type": "image/png",
+            "path": "images/pi_image_1.png"
+          }
+        }
+      ],
+      "timestamp": "2026-12-18T15:58:44.584Z"
+    },
+    {
+      "type": "tool_call",
+      "id": "cNy12Cu1o",
+      "tool": "bash",
+      "input": {
+        "command": "chromium --headless --no-sandbox --disable-gpu --hide-scrollbars --window-size=390,844 --screenshot=<TMP>/ramen-mobile.png file:///app/index.html ><TMP>/chromium-mobile.log 2>&1; echo status=$?; tail -3 <TMP>/chromium-mobile.log",
+        "timeout": 30
+      },
+      "timestamp": "2026-12-18T15:58:46.729Z"
+    },
+    {
+      "type": "tool_result",
+      "callId": "cNy12Cu1o",
+      "output": "status=0\n228574 bytes written to file <TMP>/ramen-mobile.png\n[1218/155847.598557:ERROR:third_party/crashpad/crashpad/util/linux/socket.cc:182] incorrect payload size 0\n[1218/155847.599813:ERROR:third_party/crashpad/crashpad/util/linux/socket.cc:182] incorrect payload size 0",
+      "timestamp": "2026-12-18T15:58:46.729Z"
+    },
+    {
+      "type": "tool_call",
+      "id": "fuyaF10xs",
+      "tool": "read",
+      "input": {
+        "path": "<TMP>/ramen-mobile.png",
+        "offset": 1,
+        "limit": 1
+      },
+      "timestamp": "2026-12-18T15:58:48.771Z"
+    },
+    {
+      "type": "tool_result",
+      "callId": "fuyaF10xs",
+      "output": [
+        {
+          "type": "text",
+          "text": "Read image file [image/png]"
+        },
+        {
+          "type": "image",
+          "source": {
+            "media_type": "image/png",
+            "path": "images/pi_image_2.png"
+          }
+        }
+      ],
+      "timestamp": "2026-12-18T15:58:48.771Z"
+    },
+    {
+      "type": "tool_call",
+      "id": "5b7hO5HQF",
+      "tool": "edit",
+      "input": {
+        "path": "/app/index.html",
+        "edits": [
+          {
+            "oldText": "<g filter=\"url(#ingredientShadow)\">\n          <path d=\"M394 582 C406 535 404 490 375 450\"",
+            "newText": "<g transform=\"translate(0 35)\" filter=\"url(#ingredientShadow)\">\n          <path d=\"M394 582 C406 535 404 490 375 450\""
+          },
+          {
+            "oldText": "<g transform=\"translate(493 466) rotate(-17)\" filter=\"url(#ingredientShadow)\">",
+            "newText": "<g transform=\"translate(493 498) rotate(-17)\" filter=\"url(#ingredientShadow)\">"
+          },
+          {
+            "oldText": "<g transform=\"translate(566 445) rotate(12) scale(.82)\" filter=\"url(#ingredientShadow)\">",
+            "newText": "<g transform=\"translate(566 480) rotate(12) scale(.82)\" filter=\"url(#ingredientShadow)\">"
+          },
+          {
+            "oldText": "  .steam-soft { stroke-width: 20; opacity: .12; }\n  .steam-fine { stroke-width: 3.2; opacity: .42; }",
+            "newText": "  .steam-soft { opacity: .14; }\n  .steam-fine { opacity: .28; }"
+          },
+          {
+            "oldText": "    const x = 397 + i * 57 + Math.sin(time * .43 + i * 1.9) * 10;\n    const base = 468 + (i % 3) * 8;\n    const rise = 278 + (i % 4) * 29;\n    const sway = Math.sin(time * .72 + i * 1.37) * 25 + pointerX * 28;\n    const lean = pointerY * 14;\n    return `M ${x} ${base} C ${x - 28 + sway * .2} ${base - 62}, ${x + 39 + sway * .45} ${base - 119}, ${x + sway} ${base - 174} S ${x - 41 + sway * .72} ${base - rise + 42}, ${x + sway * .58 + lean} ${base - rise}`;",
+            "newText": "    const x = 397 + i * 57 + Math.sin(time * .43 + i * 1.9) * (8 + (i % 3) * 4);\n    const base = 468 + (i % 3) * 8;\n    const rise = 258 + (i % 4) * 38;\n    const sway = Math.sin(time * .72 + i * 1.37) * (19 + (i % 3) * 8) + pointerX * 28;\n    const lean = pointerY * 14;\n    return `M ${x} ${base} C ${x - 28 + sway * .2} ${base - 62}, ${x + 39 + sway * .45} ${base - 119}, ${x + sway} ${base - 174} S ${x - 41 + sway * .72} ${base - rise + 42}, ${x + sway * .58 + lean} ${base - rise}`;"
+          },
+          {
+            "oldText": "      softPaths[i].style.opacity = (.10 * pulse).toFixed(3);\n      finePaths[i].style.opacity = (.34 * pulse).toFixed(3);",
+            "newText": "      softPaths[i].style.strokeWidth = (15 + (i % 4) * 6) + 'px';\n      finePaths[i].style.strokeWidth = (1.5 + (i % 3) * 1.1) + 'px';\n      softPaths[i].style.opacity = (.16 * pulse).toFixed(3);\n      finePaths[i].style.opacity = (i % 3 === 0 ? .20 : .12) * pulse;"
+          }
+        ]
+      },
+      "timestamp": "2026-12-18T15:58:54.683Z"
+    },
+    {
+      "type": "tool_result",
+      "callId": "5b7hO5HQF",
+      "output": "Successfully replaced 6 block(s) in /app/index.html.",
+      "timestamp": "2026-12-18T15:58:54.683Z"
+    },
+    {
+      "type": "tool_call",
+      "id": "DlBHrlgMU",
+      "tool": "bash",
+      "input": {
+        "command": "chromium --headless --no-sandbox --disable-gpu --hide-scrollbars --window-size=1440,900 --screenshot=<TMP>/ramen-desktop-2.png file:///app/index.html ><TMP>/chromium2.log 2>&1; echo status=$?; tail -2 <TMP>/chromium2.log",
+        "timeout": 30
+      },
+      "timestamp": "2026-12-18T15:58:56.115Z"
+    },
+    {
+      "type": "tool_result",
+      "callId": "DlBHrlgMU",
+      "output": "status=0\n[1218/155857.509289:ERROR:third_party/crashpad/crashpad/util/linux/socket.cc:182] incorrect payload size 0\n[1218/155857.510412:ERROR:third_party/crashpad/crashpad/util/linux/socket.cc:182] incorrect payload size 0",
+      "timestamp": "2026-12-18T15:58:56.115Z"
+    },
+    {
+      "type": "tool_call",
+      "id": "a8EsmM4Od",
+      "tool": "read",
+      "input": {
+        "path": "<TMP>/ramen-desktop-2.png",
+        "offset": 1,
+        "limit": 1
+      },
+      "timestamp": "2026-12-18T15:58:59.137Z"
+    },
+    {
+      "type": "tool_result",
+      "callId": "a8EsmM4Od",
+      "output": [
+        {
+          "type": "text",
+          "text": "Read image file [image/png]"
+        },
+        {
+          "type": "image",
+          "source": {
+            "media_type": "image/png",
+            "path": "images/pi_image_3.png"
+          }
+        }
+      ],
+      "timestamp": "2026-12-18T15:58:59.137Z"
+    },
+    {
+      "type": "tool_call",
+      "id": "4JzCXio3A",
+      "tool": "bash",
+      "input": {
+        "command": "grep -nE 'forty|https?://|src=|href=|text|image' /app/index.html || true; wc -l -c /app/index.html",
+        "timeout": 10
+      },
+      "timestamp": "2026-12-18T15:59:01.687Z"
+    },
+    {
+      "type": "tool_result",
+      "callId": "4JzCXio3A",
+      "output": "68:  <svg id=\"scene\" viewBox=\"0 0 1200 900\" preserveAspectRatio=\"xMidYMid meet\" xmlns=\"http://www.w3.org/2000/svg\">\n262:  const ctx = canvas.getContext('2d');\n264:  const NS = 'http://www.w3.org/2000/svg';\n  398 19474 /app/index.html",
+      "timestamp": "2026-12-18T15:59:01.687Z"
+    },
+    {
+      "type": "tool_call",
+      "id": "dz82jDpmJ",
+      "tool": "bash",
+      "input": {
+        "command": "python3 - <<'PY'\nfrom pathlib import Path\nimport re\ns=Path('/app/index.html').read_text()\nscript=re.search(r'<script>([\\s\\S]*?)</script>',s).group(1)\nPath('<TMP>/ramen-script.js').write_text(script)\nprint('inline scripts:', len(re.findall(r'<script',s)))\nprint('external asset refs:', re.findall(r'(?:src|href)=[\"\\'](?!data:)[^\"\\']+',s))\nPY\nnode --check <TMP>/ramen-script.js\nchromium --headless --no-sandbox --disable-gpu --force-prefers-reduced-motion --hide-scrollbars --window-size=390,844 --screenshot=<TMP>/ramen-reduced.png file:///app/index.html ><TMP>/chromium-reduced.log 2>&1; echo \"reduced-motion render status=$?\"",
+        "timeout": 30
+      },
+      "timestamp": "2026-12-18T15:59:05.416Z"
+    },
+    {
+      "type": "tool_result",
+      "callId": "dz82jDpmJ",
+      "output": "inline scripts: 1\nexternal asset refs: []\nreduced-motion render status=0",
+      "timestamp": "2026-12-18T15:59:05.416Z"
+    },
+    {
+      "type": "tool_call",
+      "id": "gho0eP7Ch",
+      "tool": "edit",
+      "input": {
+        "path": "/app/index.html",
+        "edits": [
+          {
+            "oldText": "      softPaths[i].style.opacity = (.16 * pulse).toFixed(3);\n      finePaths[i].style.opacity = (i % 3 === 0 ? .20 : .12) * pulse;",
+            "newText": "      softPaths[i].style.opacity = (.19 * pulse).toFixed(3);\n      finePaths[i].style.opacity = (i % 3 === 0 ? .30 : .18) * pulse;"
+          }
+        ]
+      },
+      "timestamp": "2026-12-18T15:59:09.011Z"
+    },
+    {
+      "type": "tool_result",
+      "callId": "gho0eP7Ch",
+      "output": "Successfully replaced 1 block(s) in /app/index.html.",
+      "timestamp": "2026-12-18T15:59:09.011Z"
+    },
+    {
+      "type": "tool_call",
+      "id": "aYad45FRG",
+      "tool": "bash",
+      "input": {
+        "command": "chromium --headless --no-sandbox --disable-gpu --hide-scrollbars --window-size=1440,900 --screenshot=<TMP>/ramen-final.png file:///app/index.html ><TMP>/chromium-final.log 2>&1; echo \"render status=$?\"; node --check <TMP>/ramen-script.js >/dev/null 2>&1 || true; ls -lh /app/index.html",
+        "timeout": 30
+      },
+      "timestamp": "2026-12-18T15:59:11.714Z"
+    },
+    {
+      "type": "tool_result",
+      "callId": "aYad45FRG",
+      "output": "render status=0\n-rw-r--r-- 1 root root 20K Dec 18 15:59 /app/index.html",
+      "timestamp": "2026-12-18T15:59:11.714Z"
+    },
+    {
+      "type": "tool_call",
+      "id": "IHh71Hs2u",
+      "tool": "read",
+      "input": {
+        "path": "<TMP>/ramen-final.png",
+        "offset": 1,
+        "limit": 1
+      },
+      "timestamp": "2026-12-18T15:59:15.361Z"
+    },
+    {
+      "type": "tool_result",
+      "callId": "IHh71Hs2u",
+      "output": [
+        {
+          "type": "text",
+          "text": "Read image file [image/png]"
+        },
+        {
+          "type": "image",
+          "source": {
+            "media_type": "image/png",
+            "path": "images/pi_image_4.png"
+          }
+        }
+      ],
+      "timestamp": "2026-12-18T15:59:15.361Z"
+    },
+    {
+      "type": "message",
+      "role": "assistant",
+      "content": "Created `/app/index.html` as a self-contained, zero-external-asset scene featuring:\n\n- A dark, atmospheric vegan ramen bowl drawn entirely with inline SVG/CSS\n- Animated steam, ambient warmth, and drifting particles\n- Subtle mouse-driven bowl tilt and steam response\n- Responsive desktop and mobile layouts\n- Reduced-motion support with static rendering\n- No visible UI, text, menus, or raster artwork\n\nVerified with Chromium renders at desktop, mobile, and reduced-motion settings.",
+      "timestamp": "2026-12-18T15:59:18.505Z"
+    }
+  ],
+  "metadata": {
+    "sourceRecord": "trajectory.json",
+    "normalization": {
+      "excluded": [
+        "system and developer prompts",
+        "hidden thinking and reasoning",
+        "credentials and private agent-mail calls",
+        "large base64 and embedded image data (event retained with size marker)"
+      ],
+      "omittedPrivateToolCalls": 0
+    },
+    "eventCounts": {
+      "message": 2,
+      "tool_call": 17,
+      "tool_result": 17
+    }
+  }
+}

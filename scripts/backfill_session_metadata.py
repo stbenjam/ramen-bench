@@ -48,6 +48,8 @@ CURRENT_PROMPT = (ROOT / "PROMPT.md").read_text().strip()
 BENCHMARK_PROMPTS = (CURRENT_PROMPT, PROMPT)
 
 DISPLAY_NAMES = {
+    "mistral-5-flash": "Mistral 5 Flash",
+    "mistral-5-nano": "Mistral 5 Nano",
     "deepseek-v4.1-flash-1214": "DeepSeek V4.1 Flash 1214",
     "gpt-6.3-astra": "GPT 6.3 Astra",
     "glm-5.4": "GLM-5.4",
@@ -84,6 +86,7 @@ VENDOR_DISPLAY_NAMES = {
     "moonshotai": "Moonshot AI",
     "amazon": "Amazon",
     "deepseek": "DeepSeek",
+    "mistralai": "Mistral",
 }
 EFFORT_NAMES = {
     "none": "None",

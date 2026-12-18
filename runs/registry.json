@@ -139,6 +139,18 @@
     "z.ai/glm-5.4/minimal/run.json",
     "z.ai/glm-5.3/max/run.json",
     "z.ai/glm-5.3/high/run.json",
+    "mistralai/mistral-5-nano/max/run.json",
+    "mistralai/mistral-5-nano/xhigh/run.json",
+    "mistralai/mistral-5-nano/high/run.json",
+    "mistralai/mistral-5-nano/medium/run.json",
+    "mistralai/mistral-5-nano/low/run.json",
+    "mistralai/mistral-5-nano/none/run.json",
+    "mistralai/mistral-5-flash/max/run.json",
+    "mistralai/mistral-5-flash/xhigh/run.json",
+    "mistralai/mistral-5-flash/high/run.json",
+    "mistralai/mistral-5-flash/medium/run.json",
+    "mistralai/mistral-5-flash/low/run.json",
+    "mistralai/mistral-5-flash/none/run.json",
     "mistralai/mistral-large-4-0/default/run.json",
     "thinkingmachines/inkling-2-mini/max/run.json",
     "thinkingmachines/inkling-2-mini/xhigh/run.json",
@@ -207,7 +219,9 @@
     "amazon/ergo-1.0": "2026-12-01T23:15:38.497735Z",
     "z.ai/glm-5.4": "2026-12-04T20:10:35.446779Z",
     "openai/gpt-6.3-astra": "2026-12-11T19:32:42.670680Z",
-    "deepseek/deepseek-v4.1-flash-1214": "2026-12-14T16:09:11.376450Z"
+    "deepseek/deepseek-v4.1-flash-1214": "2026-12-14T16:09:11.376450Z",
+    "mistralai/mistral-5-flash": "2026-12-18T16:05:44.360505Z",
+    "mistralai/mistral-5-nano": "2026-12-18T16:05:44.360582Z"
   },
   "warnings": {
     "google/gemini-4-carbon/high": "This ramen has been reported to freeze or crash some browsers."
